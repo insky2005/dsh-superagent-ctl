@@ -108,5 +108,7 @@ install-cli: cli
 	@install -d "$(PREFIX)/bin"
 	@install -m 755 dist/dshsactl "$(PREFIX)/bin/dshsactl"
 	@echo "installed $(PREFIX)/bin/dshsactl"
+	@case ":$$PATH:" in *":$(PREFIX)/bin:"*) ;; *) echo "注意：$(PREFIX)/bin 不在 PATH，先加进 PATH";; esac
+	@echo "命令名补全：新开终端生效；当前 shell 执行 rehash（zsh）或 hash -r（bash）"
 
 .PHONY: help doctor install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup tools-install tools-check tools-fix-bundle cnb-config cli install-cli
