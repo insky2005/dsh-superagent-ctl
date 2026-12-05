@@ -128,6 +128,8 @@ load_env() {
   export DSH_SUPERAGENT_PROFILE="$SA_PROFILE"
   export DSH_SUPERAGENT_URL="http://127.0.0.1:$SA_PORT_RESOLVED"
   export PATH="$SA_DSH_DIR/node_modules/.bin:$SA_STATE/bin:$PATH"
+  if [ -s "$SA_CNB_TOKEN_FILE" ]; then export CNB_TOKEN_FILE="$SA_CNB_TOKEN_FILE"; fi
+  if [ -x "$SA_CNB_CLI_DIR/node_modules/.bin/cnb" ]; then export CNB_CLI_BIN="$SA_CNB_CLI_DIR/node_modules/.bin/cnb"; fi
 }
 
 find_real_tmux() {
@@ -549,11 +551,18 @@ ensure_cnb_tools() {
   else
     warn "cnb-api 未就绪；CNB 来源暂时不可用"
   fi
+  local migrated=0
   if [ ! -s "$SA_CNB_TOKEN_FILE" ] && [ -s "$HOME/.config/cnb-agent/token" ]; then
     install -m 600 "$HOME/.config/cnb-agent/token" "$SA_CNB_TOKEN_FILE"
+    migrated=1
   fi
   if [ -s "$SA_CNB_TOKEN_FILE" ]; then
-    log "CNB 令牌已就绪"
+    if [ "$migrated" = 1 ]; then
+      log "已把 CNB 令牌从 ~/.config/cnb-agent/token 迁移到 ${SA_CNB_TOKEN_FILE}"
+    else
+      log "CNB 令牌文件已就绪：${SA_CNB_TOKEN_FILE}"
+    fi
+    log "CNB 还需要在面板填写仓库、CLI 和用户名"
   else
     warn "CNB 令牌还没配置：写入 $SA_CNB_TOKEN_FILE"
   fi
