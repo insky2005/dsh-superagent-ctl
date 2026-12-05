@@ -133,6 +133,13 @@ make release                              # 测试 + 构建 + 打包到 .sa/rele
 make link                       # 开发模式：切回 link 当前源码
 ```
 
+npm 源默认用国内镜像 `https://registry.npmmirror.com/`（`@deepseek-ai/dsh`、`zod` 等已确认可拉取）。
+海外或 CI 环境可以切回官方：
+
+```sh
+export DSH_SUPERAGENT_NPM_REGISTRY=https://registry.npmjs.org/
+```
+
 升级只替换 bundle，`dsh-home/` 里的数据库和状态不动。数据库迁移不可逆，
 升级前请按 [006 部署](.submodule/dsh-superagent-prototype/docs/006-deployment.md) 备份 `stateDir`。
 

@@ -21,7 +21,7 @@ ensure_repo() {
 ensure_build() {
   log "构建 bundle（pnpm install && pnpm build）"
   # 内网 registry 缺公开包、pnpm store 在 ~ 下可能不可写：两者都固定到本实例内。
-  ( cd "$SA_SRC"     && printf 'registry=https://registry.npmjs.org/\n' > .npmrc     && pnpm install --store-dir "$SA_STATE/.pnpm-store" --loglevel=error >/dev/null     && pnpm build >/dev/null )
+  ( cd "$SA_SRC"     && printf 'registry=%s\n' "$SA_NPM_REGISTRY" > .npmrc     && pnpm install --store-dir "$SA_STATE/.pnpm-store" --loglevel=error >/dev/null     && pnpm build >/dev/null )
   [ -f "$SA_SRC/lib/index.js" ] || die "构建产物缺失：$SA_SRC/lib/index.js"
   # 构建用 bundle 自己那份 @deepseek-ai（alpha.2），但运行时必须只用一份：否则 dsh-tools 的
   # TOOL_RUNTIME_SCHEDULER 是两个不同 Symbol，agent 派发工具时报 reading 'prepare'。
@@ -135,7 +135,7 @@ tools_install() {
     log "CNB CLI 已存在：$("$cnb" --version 2>/dev/null | head -1)"
   else
     printf '{"private":true}\n' > "$SA_CNB_CLI_DIR/package.json"
-    printf 'registry=https://registry.npmjs.org/\n' > "$SA_CNB_CLI_DIR/.npmrc"
+    printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_CNB_CLI_DIR/.npmrc"
     ( cd "$SA_CNB_CLI_DIR" && pnpm add @cnbcool/cnb-cli >/dev/null 2>&1 ) || die "安装 @cnbcool/cnb-cli 失败（检查网络或代理）"
     [ -x "$cnb" ] || die "安装后仍找不到 $cnb"
     log "CNB CLI 已安装：$("$cnb" --version 2>/dev/null | head -1)"

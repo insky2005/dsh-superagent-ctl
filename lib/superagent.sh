@@ -19,6 +19,7 @@ SA_DSH_DIR="${SA_DSH_DIR:-$SA_TOOLCHAIN/dsh}"          # dsh CLI：独立 packag
 SA_DSH_SCOPE="$SA_DSH_DIR/node_modules/@deepseek-ai"     # 宿主包唯一来源（bundle / profile 都指这里）
 SA_PROFILE="${SA_PROFILE:-superagent}"
 SA_DSH_VERSION="${SA_DSH_VERSION:-0.2.1-rc.3}"
+SA_NPM_REGISTRY="${DSH_SUPERAGENT_NPM_REGISTRY:-https://registry.npmmirror.com/}"
 SA_REPO_URL="${SA_REPO_URL:-https://github.com/deepseek-ai/dsh-superagent-prototype.git}"
 SA_TMUX_SOCKET="${SA_TMUX_SOCKET:-dsh-superagent}"    # 专用 tmux server，隔离于你的其他会话
 SA_PORT_FILE="$SA_STATE/port"
@@ -171,7 +172,7 @@ ensure_toolchain() {
   mkdir -p "$SA_DSH_DIR"
   printf '{"private":true,"dependencies":{"@deepseek-ai/dsh":"%s"}}\n' "$SA_DSH_VERSION" > "$SA_DSH_DIR/package.json"
   # 公司默认 registry 是内网 nexus，缺公开包；这里给本目录固定官方源（同 cnb-cli 的做法）。
-  printf 'registry=https://registry.npmjs.org/\n' > "$SA_DSH_DIR/.npmrc"
+  printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_DSH_DIR/.npmrc"
   # npm 默认缓存在 ~/.npm，沙箱/属主异常时直接 EPERM；本实例用工作区内的缓存目录。
   if ! npm install --prefix "$SA_DSH_DIR" --cache "$SA_STATE/.npm-cache" --no-audit --no-fund --loglevel=error \
         "@deepseek-ai/dsh@$SA_DSH_VERSION" >/dev/null; then
@@ -194,7 +195,7 @@ ensure_profile() {
     [ -d "$dir" ] || die "profile 创建失败：$dir"
   fi
   # profile 里装发布件时也要用公开源（公司默认 nexus 缺公开包）
-  printf 'registry=https://registry.npmjs.org/\n' > "$dir/.npmrc"
+  printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$dir/.npmrc"
 }
 
 write_patch() {
@@ -307,7 +308,7 @@ install_release_ref() {
   tgz="$canonical"
 
   ensure_profile
-  printf 'registry=https://registry.npmjs.org/\n' > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
+  printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
   log "安装到 profile：${ver}（file: 方式，peer 依赖由 profile 提供）"
   "$(dsh_bin)" plugin --profile "$SA_PROFILE" add "file:$tgz" >/dev/null
   verify_bundle "$ver"
