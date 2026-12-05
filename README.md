@@ -72,8 +72,6 @@ dshsactl start
 curl ... | bash -s -- --prefix /opt/dshsa
 ```
 
-> 需要部署仓 `insky2005/dsh-superagent-ctl` 已存在；仓库未建时这条命令会 404。
-
 ## 快速开始（使用者，从源码）
 
 ```sh
