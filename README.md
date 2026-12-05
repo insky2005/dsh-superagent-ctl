@@ -44,7 +44,7 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ## 远程安装（使用者）
 
 ```sh
-curl -fsSL https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash
+curl -fsSL --http1.1 --retry 5 --retry-all-errors https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash
 ```
 
 > `raw.githubusercontent.com` 偶尔较慢；`install.sh` 支持 `DSH_SUPERAGENT_BASE` / `DSH_SUPERAGENT_FALLBACK_BASE` 指向镜像。
@@ -56,7 +56,7 @@ curl -fsSL https://github.com/insky2005/dsh-superagent-ctl/releases/latest/downl
 可选：同时安装发布件：
 
 ```sh
-curl -fsSL https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
+curl -fsSL --http1.1 --retry 5 --retry-all-errors https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
 ```
 
 装完 CLI 后：
