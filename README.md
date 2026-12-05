@@ -45,7 +45,7 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 
 ```sh
 # 推荐（国内访问稳定）
-curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@latest/install.sh | bash
+curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@v0.1.2/install.sh | bash
 ```
 
 GitHub 直连（raw.githubusercontent.com 有时较慢）：
@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/i
 可选：同时安装发布件：
 
 ```sh
-curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@latest/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
+curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@v0.1.2/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
 ```
 
 装完 CLI 后：
