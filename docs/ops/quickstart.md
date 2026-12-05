@@ -55,7 +55,7 @@ dsh-superagent/                # 部署仓库根（本仓库）
 ├── sa                         # 安装 / 启动脚本
 ├── docs/                      # 文档（guides / design / ops）
 ├── tools/                     # cnb-api、gh-agent 包装
-└── src/dsh-superagent/        # 源码 submodule（独立的 git 仓库）
+└── src/dsh-superagent-prototype/        # 源码 submodule（独立的 git 仓库）
 
 .sa/                           # 纯运行时，git 忽略，可整体删除重建
 ├── dsh-home/                  # 隔离的 DSH_HOME（相当于临时的 ~/.dsh）
@@ -73,9 +73,9 @@ dsh-superagent/                # 部署仓库根（本仓库）
 源码同步：
 
 ```sh
-git -C src/dsh-superagent fetch upstream
-git -C src/dsh-superagent rebase upstream/main
-git add src/dsh-superagent && git commit -m "chore: bump bundle"
+git -C src/dsh-superagent-prototype fetch upstream
+git -C src/dsh-superagent-prototype rebase upstream/main
+git add src/dsh-superagent-prototype && git commit -m "chore: bump bundle"
 ```
 
 ## 隔离设计（为什么不会打架）
@@ -206,7 +206,7 @@ SA_PROFILE=sa2 ./sa install    # 换 profile 名（可并存多套）
 ├── gh/               gh-agent 的 GH_CONFIG_DIR
 ├── .npm-cache        npm 缓存（避免写 ~/.npm 时 EPERM）
 ├── .pnpm-store       pnpm store
-├── src/dsh-superagent  bundle 的 checkout（node_modules/@deepseek-ai → toolchain/dsh/...）
+├── src/dsh-superagent-prototype  bundle 的 checkout（node_modules/@deepseek-ai → toolchain/dsh/...）
 └── dsh-home/         隔离的 DSH_HOME（profile、state、sessions）
 ```
 
@@ -214,7 +214,7 @@ SA_PROFILE=sa2 ./sa install    # 换 profile 名（可并存多套）
 
 | 位置 | 为什么 |
 |---|---|
-| `src/dsh-superagent/node_modules/@deepseek-ai` | bundle 自带的是 alpha.2，与运行时 rc.3 不是同一代；两份会让 dsh-tools 的 Symbol 分裂，agent 派发工具时报 `reading 'prepare'` |
+| `src/dsh-superagent-prototype/node_modules/@deepseek-ai` | bundle 自带的是 alpha.2，与运行时 rc.3 不是同一代；两份会让 dsh-tools 的 Symbol 分裂，agent 派发工具时报 `reading 'prepare'` |
 | `dsh-home/profiles/<profile>/node_modules/@deepseek-ai` | 插件声明的 peer 依赖要指到宿主同一份物理文件，否则 `ERR_MODULE_NOT_FOUND` |
 
 `./sa install` 与 `./sa tools install` 都会自动建立这两条链接，不用手改。

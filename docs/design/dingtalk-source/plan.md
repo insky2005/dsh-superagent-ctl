@@ -336,7 +336,7 @@ kind/trigger/channel/scope/policy + Stream 循环 + 本地上下文（§4 方案
 
 ## 17. 进度（2026-11-30）
 
-**已实现**（`src/dsh-superagent`）：
+**已实现**（`src/dsh-superagent-prototype`）：
 
 - bot Stream：连接注册、ACK、心跳、重连退避、`msgId`/内容指纹去重；
 - `dws event consume` 观察：按群/全部群、`--ttl 0 --ephemeral`、ready 检测、退出退避、双入口去重；

@@ -17,7 +17,7 @@ SA_STATE="${SA_STATE:-$SA_ROOT/.sa}"
 
 # ---------- 可覆盖的配置（环境变量） ----------
 SA_HOME="${SA_DSH_HOME:-$SA_STATE/dsh-home}"          # 隔离的 DSH_HOME
-SA_SRC="${SA_SRC:-$SA_ROOT/src/dsh-superagent}"       # 源码 checkout（submodule）
+SA_SRC="${SA_SRC:-$SA_ROOT/src/dsh-superagent-prototype}"       # 源码 checkout（submodule）
 SA_ARTIFACTS="${SA_ARTIFACTS:-$SA_STATE/artifacts}"     # 启动日志 / 控制文件（不在源码里）
 SA_TOOLCHAIN="$SA_STATE/toolchain"                     # 所有本地工具都在这一个根下（不碰全局 npm）
 SA_DSH_DIR="$SA_TOOLCHAIN/dsh"                         # dsh CLI：独立 package.json，版本钉死
@@ -206,8 +206,8 @@ ensure_repo() {
     return 0
   fi
   if [ -e "$SA_ROOT/.git" ]; then
-    log "初始化源码 submodule：src/dsh-superagent"
-    git -C "$SA_ROOT" submodule update --init --recursive src/dsh-superagent >/dev/null
+    log "初始化源码 submodule：src/dsh-superagent-prototype"
+    git -C "$SA_ROOT" submodule update --init --recursive src/dsh-superagent-prototype >/dev/null
   else
     log "未找到 submodule，克隆 bundle：$SA_REPO_URL"
     mkdir -p "$(dirname "$SA_SRC")"
@@ -516,7 +516,7 @@ cmd_install() {
   if [ -n "$release" ]; then
     echo "    模式：发布（版本见 ./sa versions；升级用 ./sa upgrade --release）"
   else
-    echo "    模式：开发（profile → link src/dsh-superagent）"
+    echo "    模式：开发（profile → link src/dsh-superagent-prototype）"
   fi
   echo "    ./sa start      启动（专用 tmux socket: ${SA_TMUX_SOCKET}）"
   echo "    ./sa status     健康状态（0 正常 / 1 没跑 / 2 部件报错 / 3 等配置）"
@@ -1048,7 +1048,7 @@ EOF
     1. 检查依赖（node 22.19+ / pnpm / git / python3 / tmux / gh）
     2. 选面板端口：SA_PORT 优先，否则沿用 .sa/port，否则从 3082 起找空闲
     3. 把 dsh CLI 装到 .sa/toolchain（不碰全局 npm）
-    4. 检查/初始化源码 submodule（src/dsh-superagent）
+    4. 检查/初始化源码 submodule（src/dsh-superagent-prototype）
     5. pnpm install && pnpm build
     6. 建 profile + 写 cordis.patch.yml + 以 link: 挂载源码
   --release 则跳过 4/5/6 的源码部分：把 tgz 解包到 .sa/versions/<ver>，
@@ -1062,7 +1062,7 @@ EOF
   pnpm install && pnpm build → pnpm test → npm pack。
   产物在 .sa/releases/dsh-superagent-<version>.tgz，包含 lib、prompts、
   skills、locale 和 scripts/dsh-superagent。
-  SA_RELEASE_TEST=0 跳过测试；版本号来自 src/dsh-superagent/package.json。
+  SA_RELEASE_TEST=0 跳过测试；版本号来自 src/dsh-superagent-prototype/package.json。
 EOF
     ;;
     upgrade) cat <<'EOF'
@@ -1086,7 +1086,7 @@ EOF
     ;;
     link) cat <<'EOF'
 ./sa link
-  从发布模式切回开发模式：构建源码，把 profile 依赖改成 link:src/dsh-superagent，
+  从发布模式切回开发模式：构建源码，把 profile 依赖改成 link:src/dsh-superagent-prototype，
   然后重启。.sa/versions 里的版本保留，随时可再 install --release。
 EOF
     ;;
@@ -1192,7 +1192,7 @@ EOF
     uninstall) cat <<'EOF'
 ./sa uninstall
   打印彻底卸载步骤：./sa stop 然后 rm -rf .sa。
-  .sa 里只有运行时、已安装版本和密钥；源码在 src/dsh-superagent（submodule），
+  .sa 里只有运行时、已安装版本和密钥；源码在 src/dsh-superagent-prototype（submodule），
   删除 .sa 不会丢代码。不会动 ~/.dsh（oh-my-dsh 应用）或 3080/3081。
 EOF
     ;;

@@ -1,6 +1,6 @@
 # 对原始代码库的破坏性评估（CNB Source）
 
-> 对象：`src/dsh-superagent`（上游 `8c32a9d`，根仓库 submodule）
+> 对象：`src/dsh-superagent-prototype`（上游 `8c32a9d`，根仓库 submodule）
 > 本地分支：`feat/cnb-source`（已建，当前无改动）
 > 结论先行：**新增 Source 属于"增量扩展"，上游行为零变更；真正需要动的公共代码约 60 行 / 8 个文件，
 > 全部是"加字段、加分支、加条目"，没有删除、没有重命名、没有语义变更。**
@@ -14,7 +14,7 @@
 | `sa` 运行脚本 | 工作区根目录 `./sa` | **0**（不在仓库里） |
 | Qoder CN 插件 | profile 的 `node_modules`（符号链接到 toolchain） | **0**（没有写进源码树） |
 | 模型凭据 / secrets | `.sa/secrets.env`、钥匙串 | **0** |
-| **CNB Source** | `src/dsh-superagent`（本次） | 见 §3 |
+| **CNB Source** | `src/dsh-superagent-prototype`（本次） | 见 §3 |
 
 也就是说：到目前为止，**上游仓库一个字节都没被改过**；仓库工作区是干净的（`git status` 0 改动）。
 

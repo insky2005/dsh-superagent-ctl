@@ -1,3 +1,3 @@
-[submodule "src/dsh-superagent"]
-	path = src/dsh-superagent
+[submodule "src/dsh-superagent-prototype"]
+	path = src/dsh-superagent-prototype
 	url = file:///Users/loie/c/work.ai/dsh-superagent/backups/remotes/dsh-superagent.git

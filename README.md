@@ -1,7 +1,7 @@
 # dsh-superagent 部署仓库
 
 这个仓库只做三件事：**安装、运行、升级** `dsh-superagent`。
-bundle 源码是独立的 git 仓库，以 submodule 形式挂在 `src/dsh-superagent`。
+bundle 源码是独立的 git 仓库，以 submodule 形式挂在 `src/dsh-superagent-prototype`。
 
 ## 布局
 
@@ -10,11 +10,11 @@ bundle 源码是独立的 git 仓库，以 submodule 形式挂在 `src/dsh-super
 ├── sa                         # 安装器 + 启动器（单入口）
 ├── docs/                      # 文档索引见 docs/README.md
 ├── tools/                     # cnb-api / gh-agent 包装
-├── src/dsh-superagent/        # 源码 submodule（独立仓库）
+├── src/dsh-superagent-prototype/        # 源码 submodule（独立仓库）
 └── .sa/                       # 纯运行时，git 忽略，可整体删除重建
 ```
 
-- **源码**：`src/dsh-superagent`，有自己的分支、远端和 tag。
+- **源码**：`src/dsh-superagent-prototype`，有自己的分支、远端和 tag。
 - **运行时**：`.sa/`，包含隔离的 `DSH_HOME`、dsh CLI、安装的版本、日志与密钥。
   `.sa` 里没有任何源码；`rm -rf .sa` 只删除运行状态和已安装版本，不会丢代码。
 
@@ -34,18 +34,18 @@ git clone --recurse-submodules <本仓库>   # 首次
 `origin` 是你的 fork，`upstream` 是官方仓库：
 
 ```sh
-git -C src/dsh-superagent fetch upstream
-git -C src/dsh-superagent rebase upstream/main feat/cnb-source
-git -C src/dsh-superagent push origin feat/cnb-source
-git add src/dsh-superagent && git commit -m "chore: bump bundle"
+git -C src/dsh-superagent-prototype fetch upstream
+git -C src/dsh-superagent-prototype rebase upstream/main feat/cnb-source
+git -C src/dsh-superagent-prototype push origin feat/cnb-source
+git add src/dsh-superagent-prototype && git commit -m "chore: bump bundle"
 ```
 
 > 当前 `.gitmodules` 的 URL 指向本机 `backups/remotes/dsh-superagent.git`（临时备份）。
 > 建好 fork 后替换：
 >
 > ```sh
-> git submodule set-url src/dsh-superagent <fork-url>
-> git -C src/dsh-superagent remote set-url origin <fork-url>
+> git submodule set-url src/dsh-superagent-prototype <fork-url>
+> git -C src/dsh-superagent-prototype remote set-url origin <fork-url>
 > ```
 
 ## 安装 / 升级
@@ -62,7 +62,7 @@ git add src/dsh-superagent && git commit -m "chore: bump bundle"
 ```
 
 升级只替换 bundle，`.sa/dsh-home` 里的数据库和状态不动。数据库迁移不可逆，
-升级前请按 [006 部署](../src/dsh-superagent/docs/006-deployment.md) 备份 `stateDir`。
+升级前请按 [006 部署](../src/dsh-superagent-prototype/docs/006-deployment.md) 备份 `stateDir`。
 
 ## 文档
 

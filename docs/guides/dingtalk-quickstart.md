@@ -1,6 +1,6 @@
 # 钉钉来源：5 分钟接入与日常使用
 
-> 已实现：`dsh-superagent/dingtalk-watch`（源码 `src/dsh-superagent/src/sources/dingtalk*.ts`）。
+> 已实现：`dsh-superagent/dingtalk-watch`（源码 `src/dsh-superagent-prototype/src/sources/dingtalk*.ts`）。
 > 机器人走 Stream 收 @ 消息和私聊；可选 observer 用 `dws event consume` 补全未 @ 的群消息。
 
 ## 一、首次配置（只做一次）
@@ -20,7 +20,7 @@ bundle 现在**默认启用**钉钉来源。重启 dsh-superagent 后，打开 *
 
 Source 在约 5 秒内读到凭据并连上，健康项 `dingtalk` 变成 ready。不需要再重启。
 
-> 命令行等价：`node src/dsh-superagent/lib/dingtalk-setup.js`（已安装到 profile 时 `npx dsh-superagent-dingtalk`）。
+> 命令行等价：`node src/dsh-superagent-prototype/lib/dingtalk-setup.js`（已安装到 profile 时 `npx dsh-superagent-dingtalk`）。
 > 已有应用：把 `{"clientId":"ding…","clientSecret":"…"}` 写到同一路径也行。
 
 ### 3. 绑定能发起工作的钉钉用户
