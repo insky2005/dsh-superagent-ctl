@@ -583,11 +583,79 @@ cmd_creds() {
 cmd_tmux() { load_env; ensure_tmux_shim; exec tmux "$@"; }
 
 cmd_uninstall() {
-  cat <<EOF
-彻底卸载（不可恢复）：
-  dshsactl stop
-  rm -rf "$SA_STATE"
-EOF
+  local yes=0 all=0 size="" entry
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes|-y) yes=1; shift ;;
+      --all) all=1; shift ;;
+      -h|--help) echo "用法：$SA_CLI uninstall [--yes] [--all]"; return 0 ;;
+      *) die "用法：$SA_CLI uninstall [--yes] [--all]" ;;
+    esac
+  done
+
+  [ -n "$SA_STATE" ] || die "运行时根为空，拒绝删除"
+  case "$SA_STATE" in
+    /|"$HOME"|"$HOME/") die "拒绝删除 ${SA_STATE}" ;;
+  esac
+
+  if [ -e "$SA_STATE" ]; then
+    size="$(du -sh "$SA_STATE" 2>/dev/null | cut -f1 || true)"
+  fi
+
+  echo "将删除运行时根：${SA_STATE}${size:+（${size}）}"
+  if [ -d "$SA_STATE" ]; then
+    for entry in dsh-home toolchain versions releases artifacts bin gh; do
+      [ -e "$SA_STATE/$entry" ] && echo "  - $entry/"
+    done
+    for entry in secrets.env cnb.token port; do
+      [ -e "$SA_STATE/$entry" ] && echo "  - $entry"
+    done
+  else
+    echo "  （目录不存在，没有运行数据）"
+  fi
+
+  if [ "$yes" != 1 ]; then
+    if [ -t 0 ]; then
+      printf "不可恢复。输入 yes 继续："
+      read -r answer
+      [ "$answer" = "yes" ] || { echo "已取消"; return 1; }
+    else
+      die "非交互模式请加 --yes"
+    fi
+  fi
+
+  if [ -d "$SA_STATE" ]; then
+    load_env
+    if [ -f "$SA_BUNDLE/scripts/dsh-superagent" ]; then
+      log "停止服务"
+      if cmd_stop; then log "服务已停止"; else warn "服务未运行或停止失败，继续删除"; fi
+    else
+      warn "没有已安装的 bundle，跳过 stop"
+    fi
+    log "删除：${SA_STATE}"
+    rm -rf "$SA_STATE" || die "删除失败：${SA_STATE}"
+    [ ! -e "$SA_STATE" ] || die "删除后仍存在：${SA_STATE}"
+    log "已删除运行时根：${SA_STATE}（${size:-?}）"
+  else
+    log "运行时根不存在，跳过删除"
+  fi
+
+  log "卸载完成"
+  echo "保留："
+  echo "  ~/.dsh（DSH 主应用）"
+  echo "  源码仓库与 submodule"
+  if [ "$all" = 1 ]; then
+    if [ -f "$SA_ROOT/lib/dev.sh" ]; then
+      warn "开发目录里的 dshsactl 不删除：${SA_ROOT}/bin/dshsactl"
+    else
+      local self
+      self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+      log "删除 CLI：${self}"
+      rm -f "$self" || warn "删除 CLI 失败：${self}"
+    fi
+  else
+    echo "  ${SA_CLI}（CLI 本身）；加 --all 可删"
+  fi
 }
 
 
@@ -610,7 +678,7 @@ dsh-superagent 运行时 —— 隔离 DSH_HOME + 独立端口
   dshsactl upgrade [--release <url|tgz|版本>]  升级并保留旧版本（默认最新）
   dshsactl rollback                  回到上一个版本
   dshsactl tmux [..]                 连到专用 tmux server
-  dshsactl uninstall                 卸载说明
+  dshsactl uninstall [--yes] [--all]  卸载（--all 连 CLI 一起删）
   dshsactl help [命令]               单个命令的细节
 
 运行时根：${SA_STATE}（DSH_SUPERAGENT_HOME 可覆盖）
@@ -636,7 +704,7 @@ run_runtime() {
     upgrade)   cmd_upgrade "$@" ;;
     rollback)  cmd_rollback ;;
     tmux)      cmd_tmux "$@" ;;
-    uninstall) cmd_uninstall ;;
+    uninstall) cmd_uninstall "$@" ;;
     help)      usage_runtime ;;
     ""|-h|--help) usage_runtime ;;
     release|link|build|test|lint|sync|setup|tools|cnb-config)
