@@ -21,7 +21,7 @@ SA_PROFILE="${SA_PROFILE:-superagent}"
 SA_DSH_VERSION="${SA_DSH_VERSION:-0.2.1-rc.3}"
 SA_NPM_REGISTRY="${DSH_SUPERAGENT_NPM_REGISTRY:-https://registry.npmmirror.com/}"
 SA_CTL_VERSION="${DSH_SUPERAGENT_CTL_VERSION:-0.1.0}"
-SA_SOURCES="${SA_SOURCES:-github,dingtalk,cnb}"
+SA_SOURCES="${SA_SOURCES:-github}"
 SA_REPO_URL="${SA_REPO_URL:-https://github.com/deepseek-ai/dsh-superagent-prototype.git}"
 SA_TMUX_SOCKET="${SA_TMUX_SOCKET:-dsh-superagent}"    # 专用 tmux server，隔离于你的其他会话
 SA_PORT_FILE="$SA_STATE/port"
@@ -242,7 +242,7 @@ choose_sources() {
       if [ -z "$sources" ]; then sources=github; else sources="github,$sources"; fi
       ;;
   esac
-  [ -n "$sources" ] || sources=github,dingtalk,cnb
+  [ -n "$sources" ] || sources=github
   SA_SOURCES="$sources"
   echo "启用来源：$SA_SOURCES"
 }

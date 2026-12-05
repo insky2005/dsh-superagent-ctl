@@ -124,7 +124,7 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh
 `current` 指向当前版本：
 
 首次 `dshsactl init` 会询问启用哪些来源：GitHub（当前启动必需）、钉钉、CNB、飞书；
-非交互环境默认 `github,dingtalk,cnb`。
+非交互环境默认只启用 `github`。
 
 `init` 会按选择准备来源工具：
 

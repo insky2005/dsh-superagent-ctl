@@ -7,8 +7,8 @@
 
 ### 1. 打开面板
 
-bundle 现在**默认启用**钉钉来源。重启 dsh-superagent 后，打开 **设置 › 来源**，能看到“钉钉”卡片。
-如果卡片不存在，说明还在跑旧 bundle：重新构建/重启一次。
+`dshsactl init` 时选择“钉钉”后，这个来源会被启用。重启 dsh-superagent，打开 **设置 › 来源**，就能看到“钉钉”卡片。
+如果卡片不存在：重跑 `dshsactl init` 并选择钉钉，然后 `dshsactl restart`。
 
 ### 2. 扫码创建应用
 
