@@ -499,6 +499,89 @@ install_checks() {
   have gh      || warn "没装 gh：GitHub Source 不可用（需要时 brew install gh）"
 }
 
+ensure_github_tool() {
+  local real
+  mkdir -p "$SA_TOOLS" "$SA_GH_CONFIG"
+  chmod 700 "$SA_TOOLS" "$SA_GH_CONFIG" 2>/dev/null || true
+  real="$(command -v gh || true)"
+  if [ -z "$real" ]; then
+    warn "GitHub 来源需要 gh：brew install gh，装好后重跑 $SA_CLI init"
+    return 0
+  fi
+  if [ ! -f "$SA_GH_CONFIG/hosts.yml" ] && [ -f "$HOME/.config/gh-agent/hosts.yml" ]; then
+    cp -R "$HOME/.config/gh-agent/." "$SA_GH_CONFIG/" 2>/dev/null || true
+    chmod -R go-rwx "$SA_GH_CONFIG" 2>/dev/null || true
+  fi
+  printf '#!/bin/sh\nGH_CONFIG_DIR="%s" exec "%s" "$@"\n' "$SA_GH_CONFIG" "$real" > "$SA_TOOLS/gh-agent"
+  chmod 755 "$SA_TOOLS/gh-agent"
+  if "$SA_TOOLS/gh-agent" auth status >/dev/null 2>&1; then
+    log "GitHub CLI 已登录（$SA_TOOLS/gh-agent）"
+  else
+    warn "GitHub CLI 还没登录：$SA_TOOLS/gh-agent auth login"
+  fi
+}
+
+ensure_cnb_tools() {
+  local cnb="$SA_CNB_CLI_DIR/node_modules/.bin/cnb" api="$SA_TOOLS/cnb-api"
+  mkdir -p "$SA_TOOLS" "$SA_CNB_CLI_DIR"
+  chmod 700 "$SA_TOOLS" 2>/dev/null || true
+  if [ -x "$cnb" ]; then
+    log "CNB CLI 已就绪"
+  else
+    printf '{"private":true}\n' > "$SA_CNB_CLI_DIR/package.json"
+    printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_CNB_CLI_DIR/.npmrc"
+    if ( cd "$SA_CNB_CLI_DIR" && pnpm add @cnbcool/cnb-cli >/dev/null 2>&1 ); then
+      log "CNB CLI 已安装"
+    else
+      warn "安装 @cnbcool/cnb-cli 失败；CNB 来源暂时不可用"
+    fi
+  fi
+  if [ ! -x "$api" ]; then
+    if [ -f "$SA_ROOT/tools/cnb-api" ]; then
+      install -m 755 "$SA_ROOT/tools/cnb-api" "$api"
+    else
+      curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors "$SA_RELEASES_BASE/cnb-api" -o "$api" 2>/dev/null || true
+      [ -s "$api" ] && chmod 755 "$api"
+    fi
+  fi
+  if [ -x "$api" ]; then
+    log "cnb-api 已就绪（${api}）"
+  else
+    warn "cnb-api 未就绪；CNB 来源暂时不可用"
+  fi
+  if [ ! -s "$SA_CNB_TOKEN_FILE" ] && [ -s "$HOME/.config/cnb-agent/token" ]; then
+    install -m 600 "$HOME/.config/cnb-agent/token" "$SA_CNB_TOKEN_FILE"
+  fi
+  if [ -s "$SA_CNB_TOKEN_FILE" ]; then
+    log "CNB 令牌已就绪"
+  else
+    warn "CNB 令牌还没配置：写入 $SA_CNB_TOKEN_FILE"
+  fi
+}
+
+ensure_dingtalk_tool() {
+  if have dws; then
+    log "钉钉 CLI 已就绪（dws）"
+  else
+    warn "钉钉来源需要 dws；装好后在面板扫码或登录"
+  fi
+}
+
+ensure_feishu_tool() {
+  if have lark-cli; then
+    log "飞书 CLI 已就绪（lark-cli）"
+  else
+    warn "飞书来源需要 lark-cli；按部署文档配置 bot"
+  fi
+}
+
+install_source_tools() {
+  if source_enabled github; then ensure_github_tool; fi
+  if source_enabled cnb; then ensure_cnb_tools; fi
+  if source_enabled dingtalk; then ensure_dingtalk_tool; fi
+  if source_enabled feishu; then ensure_feishu_tool; fi
+}
+
 cmd_init() {
   local release=""
   while [ $# -gt 0 ]; do
@@ -520,6 +603,7 @@ cmd_init() {
   log "面板端口：${SA_PORT_RESOLVED}"
   ensure_toolchain
   ensure_profile
+  install_source_tools
   install_release_ref "$release"
   write_patch
   ensure_tmux_shim

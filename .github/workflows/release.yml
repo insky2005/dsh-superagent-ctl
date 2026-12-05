@@ -56,6 +56,8 @@ jobs:
           cp "$tgz" dist/dsh-superagent-latest.tgz
           cp "$tgz" "dist/$(basename "$tgz")"
           cp install.sh dist/install.sh
+          cp tools/cnb-api dist/cnb-api
+          chmod 755 dist/cnb-api
           ls -lh dist
 
       - name: Publish GitHub Release
@@ -68,4 +70,5 @@ jobs:
             dist/dsh-superagent-latest.tgz
             dist/dsh-superagent-*.tgz
             dist/install.sh
+            dist/cnb-api
           generate_release_notes: true

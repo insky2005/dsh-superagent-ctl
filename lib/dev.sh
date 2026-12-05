@@ -318,6 +318,7 @@ cmd_init_dev() {
   log "面板端口 ${SA_PORT_RESOLVED}（开发实例）"
   ensure_toolchain
   ensure_profile
+  install_source_tools
   ensure_repo
   ensure_build
   ensure_plugin

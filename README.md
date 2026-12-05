@@ -126,6 +126,15 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh
 首次 `dshsactl init` 会询问启用哪些来源：GitHub（当前启动必需）、钉钉、CNB、飞书；
 非交互环境默认 `github,dingtalk,cnb`。
 
+`init` 会按选择准备来源工具：
+
+| 来源 | 自动准备 | 还需要用户完成 |
+|---|---|---|
+| GitHub | `gh-agent` 包装 | `gh-agent auth login` |
+| CNB | `cnb-cli`、`cnb-api` | 写入 CNB 令牌 `~/.dshsa/cnb.token` |
+| 钉钉 | 检测 `dws` | 安装 `dws`，面板扫码/登录 |
+| 飞书 | 检测 `lark-cli` | 安装并配置 bot 身份 |
+
 ```sh
 make release                              # 测试 + 构建 + 打包到 .sa/releases/
 ./bin/dshsactl init                    # 交互选择来源，默认拉取 GitHub Releases 里的最新版
