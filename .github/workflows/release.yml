@@ -59,13 +59,13 @@ jobs:
           ls -lh dist
 
       - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" \
-            dist/dshsactl \
-            dist/dsh-superagent-latest.tgz \
-            dist/dsh-superagent-*.tgz \
-            dist/install.sh \
-            --title "$GITHUB_REF_NAME" \
-            --notes "dsh-superagent-ctl $GITHUB_REF_NAME"
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          files: |
+            dist/dshsactl
+            dist/dsh-superagent-latest.tgz
+            dist/dsh-superagent-*.tgz
+            dist/install.sh
+          generate_release_notes: true
