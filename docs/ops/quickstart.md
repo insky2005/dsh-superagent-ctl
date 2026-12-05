@@ -15,14 +15,14 @@
 ```sh
 cd /Users/loie/c/work.ai/dsh-superagent
 make doctor      # 1. 体检（全绿再往下）
-make install     # 2. 一次性安装（幂等，可重复跑）
+make init     # 2. 一次性安装（幂等，可重复跑）
 make start       # 3. 启动
 make status      # 4. 看状态
 make open        # 5. 打开面板（自动带 token）
 ```
 
 > `install` 已在本机实测跑通（dsh CLI 0.2.1-rc.3 + bundle 构建 + profile + 挂载 + 配置）。
-> `release` / `install --release` / `upgrade` / `rollback` 也已实测。
+> `release` / `init --release` / `upgrade` / `rollback` 也已实测。
 > `start` 依赖 tmux/ps，必须在你自己的终端里跑。
 >
 > 直接敲 `make` 会打印全部目标；`make help` 同义。
@@ -33,8 +33,8 @@ make open        # 5. 打开面板（自动带 token）
 | 命令 | 作用 |
 |---|---|
 | `make doctor` | 体检：node / pnpm / git / python3 / tmux / gh / dsh / 端口 / 是否已初始化 |
-| `make install` | 装 dsh CLI（本地）→ 初始化源码 submodule → 构建 → 建 profile → 挂载 link → 写机器配置。**不复制任何凭据** |
-| `./bin/dshsactl install` | 默认拉取最新发布件，解包到 `<运行时根>/versions/<ver>`，以 `file:` 装进 profile |
+| `make init` | 装 dsh CLI（本地）→ 初始化源码 submodule → 构建 → 建 profile → 挂载 link → 写机器配置。**不复制任何凭据** |
+| `./bin/dshsactl init` | 默认拉取最新发布件，解包到 `<运行时根>/versions/<ver>`，以 `file:` 装进 profile |
 | `make release` | 测试 + 构建 + 打包到 `.sa/releases/` |
 | `./bin/dshsactl upgrade` | 默认升级到最新，保留旧版本 |
 | `./bin/dshsactl rollback` | 回到上一个版本 |
@@ -151,10 +151,10 @@ $DSH_HOME/.credentials.yaml   ← 面板里存的那份（最高优先级）
 ## 常用覆盖项
 
 ```sh
-SA_PORT=3090 make install      # 指定端口（写进 cordis.patch.yml）
-SA_FORCE_PATCH=1 make install  # 重建 cordis.patch.yml（覆盖手改）
-SA_DSH_HOME=~/somewhere make install   # 换 DSH_HOME 位置
-SA_PROFILE=sa2 make install    # 换 profile 名（可并存多套）
+SA_PORT=3090 make init      # 指定端口（写进 cordis.patch.yml）
+SA_FORCE_PATCH=1 make init  # 重建 cordis.patch.yml（覆盖手改）
+SA_DSH_HOME=~/somewhere make init   # 换 DSH_HOME 位置
+SA_PROFILE=sa2 make init    # 换 profile 名（可并存多套）
 ```
 
 ## 排错
@@ -166,7 +166,7 @@ SA_PROFILE=sa2 make install    # 换 profile 名（可并存多套）
 | 面板 401 | 用 `make open`（带 token），别直接敲 URL —— 401 是正常现象，不是挂了 |
 | `start` 卡住没反应 | 旧版 tmux shim 会 exec 自己形成死循环；现已修，重跑任意 `make` 命令会重生成 `.sa/bin/tmux`。检查：`cat .sa/bin/tmux` 里必须是真实路径（如 `/opt/homebrew/bin/tmux`） |
 | `start` 说在后台运行但打不开 | 正常：它跑在 tmux 里，终端立刻返回；用 `make open` |
-| 改了端口没生效 | `SA_FORCE_PATCH=1 make install && make restart` |
+| 改了端口没生效 | `SA_FORCE_PATCH=1 make init && make restart` |
 | 切了 nvm 版本后起不来 | 脚本会自动找 22.19+ 的版本；仍失败则 `nvm use 22.23.2` |
 | 想干掉 tmux 里的实例 | `make stop`，或 `make tmux ARGS="kill-session -t dsh-superagent"` |
 | npm 报 EPERM | `sudo chown -R $(id -u):$(id -g) ~/.npm` |
@@ -198,4 +198,4 @@ SA_PROFILE=sa2 make install    # 换 profile 名（可并存多套）
 | `.submodule/dsh-superagent-prototype/node_modules/@deepseek-ai` | bundle 自带的是 alpha.2，与运行时 rc.3 不是同一代；两份会让 dsh-tools 的 Symbol 分裂，agent 派发工具时报 `reading 'prepare'` |
 | `dsh-home/profiles/<profile>/node_modules/@deepseek-ai` | 插件声明的 peer 依赖要指到宿主同一份物理文件，否则 `ERR_MODULE_NOT_FOUND` |
 
-`make install` 与 `make tools-install` 都会自动建立这两条链接，不用手改。
+`make init` 与 `make tools-install` 都会自动建立这两条链接，不用手改。

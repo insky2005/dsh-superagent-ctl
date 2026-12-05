@@ -124,12 +124,12 @@ if [ -n "$RELEASE" ]; then
       ;;
   esac
   echo "==> 安装 bundle" >&2
-  "$PREFIX/bin/dshsactl" install --release "$release_file"
+  "$PREFIX/bin/dshsactl" init --release "$release_file"
 else
   cat <<EOF
 dshsactl 已就绪。下一步：
 
-  dshsactl install          # 拉取并安装最新发布件
+  dshsactl init          # 拉取并安装最新发布件
   dshsactl start
 
 运行时根默认 ~/.dshsa，可用 DSH_SUPERAGENT_HOME 覆盖。

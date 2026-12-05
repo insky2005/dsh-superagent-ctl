@@ -336,7 +336,7 @@ cmd_upgrade() {
     esac
   done
   load_env
-  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || die "还没安装：dshsactl install"
+  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || die "还没安装：dshsactl init"
   install_release_ref "$ref"
   log "重启以加载新版本"
   cmd_restart || warn "重启失败；手动 $SA_CLI restart"
@@ -390,7 +390,7 @@ cmd_doctor() {
   if have python3; then row "python3 3.8+" "$(python3 -V 2>&1 | awk '{print $2}')" "OK"; else row "python3" "-" "FAIL"; rc=1; fi
   if have tmux; then row "tmux" "$(tmux -V | awk '{print $2}')" "OK"; else row "tmux" "-" "FAIL brew install tmux"; rc=1; fi
   if have gh; then row "GitHub CLI 2.48+" "$(gh --version | head -1 | awk '{print $3}')" "OK"; else row "gh" "-" "WARN 未装（GitHub Source 不可用）"; fi
-  if dsh_bin >/dev/null 2>&1; then row "dsh CLI" "$("$(dsh_bin)" --version 2>/dev/null | tail -1)" "OK"; else row "dsh CLI" "-" "未装（dshsactl install 会装）"; fi
+  if dsh_bin >/dev/null 2>&1; then row "dsh CLI" "$("$(dsh_bin)" --version 2>/dev/null | tail -1)" "OK"; else row "dsh CLI" "-" "未装（dshsactl init 会装）"; fi
 
   local p; p="$(resolve_port 2>/dev/null || echo -)"
   if [ "$p" != "-" ]; then
@@ -398,7 +398,7 @@ cmd_doctor() {
   fi
   row "隔离 DSH_HOME" "$SA_HOME" "$([ -d "$SA_HOME" ] && echo 已初始化 || echo 未初始化)"
   echo
-  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || warn "还没装：dshsactl install --release"
+  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || warn "还没装：dshsactl init --release"
   exit "$rc"
 }
 
@@ -412,7 +412,7 @@ install_checks() {
   have gh      || warn "没装 gh：GitHub Source 不可用（需要时 brew install gh）"
 }
 
-cmd_install() {
+cmd_init() {
   local release=""
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -422,7 +422,7 @@ cmd_install() {
         release="$1"; shift ;;
       --release=*)
         release="$1"; release="$(printf '%s' "$release" | cut -d= -f2-)"; shift ;;
-      *) die "用法：dshsactl install [--release <url|tgz|版本>]" ;;
+      *) die "用法：dshsactl init [--release <url|tgz|版本>]" ;;
     esac
   done
   install_checks
@@ -450,8 +450,8 @@ cmd_install() {
 
 cmd_start() {
   load_env
-  dsh_bin >/dev/null 2>&1 || die "dsh 未安装，先 $SA_CLI install"
-  [ -f "$SA_BUNDLE/scripts/dsh-superagent" ] || die "bundle 未安装，先 $SA_CLI install"
+  dsh_bin >/dev/null 2>&1 || die "dsh 未安装，先 $SA_CLI init"
+  [ -f "$SA_BUNDLE/scripts/dsh-superagent" ] || die "bundle 未安装，先 $SA_CLI init"
   ensure_tmux_shim
   log "启动中…（端口 ${SA_PORT_RESOLVED}，tmux socket ${SA_TMUX_SOCKET}）"
   local rc=0 out
@@ -667,7 +667,7 @@ usage_runtime() {
 dsh-superagent 运行时 —— 隔离 DSH_HOME + 独立端口
 
   dshsactl doctor                    环境体检
-  dshsactl install [--release <url|tgz|版本>]  安装/重装（默认拉取最新发布件）
+  dshsactl init [--release <url|tgz|版本>]  安装/重装（默认拉取最新发布件）
   dshsactl start|stop|restart        启停（专用 tmux socket: ${SA_TMUX_SOCKET}）
   dshsactl status                    健康状态（退出码 0/1/2/3）
   dshsactl logs [-f]                 最新启动日志
@@ -691,7 +691,10 @@ run_runtime() {
   [ "$#" -gt 0 ] && shift
   case "$action" in
     doctor)    cmd_doctor ;;
-    install)   cmd_install "$@" ;;
+    init|setup) cmd_init "$@" ;;
+    install)
+      warn "install 已更名为 init（本次仍按 init 执行）"
+      cmd_init "$@" ;;
     start)     cmd_start ;;
     stop)      cmd_stop ;;
     restart)   cmd_restart ;;

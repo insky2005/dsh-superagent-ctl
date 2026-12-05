@@ -67,7 +67,7 @@ cmd_release() {
   tgz="$SA_RELEASES/$out"
   [ -f "$tgz" ] || die "打包失败：$out"
   log "发布件：$tgz"
-  echo "    dshsactl install --release $tgz"
+  echo "    dshsactl init --release $tgz"
   echo "    dshsactl upgrade --release $tgz"
 }
 
@@ -254,7 +254,7 @@ cmd_setup() {
 
   if [ ! -d "$SA_HOME/profiles/$SA_PROFILE" ]; then
     log "② 首次安装 dsh-superagent"
-    cmd_install_dev
+    cmd_init_dev
   else
     log "② 已安装，跳过 install"
   fi
@@ -311,7 +311,7 @@ cmd_sync() {
 }
 
 
-cmd_install_dev() {
+cmd_init_dev() {
   install_checks
   load_env
   log "面板端口 ${SA_PORT_RESOLVED}（开发实例）"

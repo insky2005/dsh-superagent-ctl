@@ -14,7 +14,7 @@ help:
 	@printf '%s\n' \
 	  'dsh-superagent 开发命令（运行时根：.sa）' \
 	  '' \
-	  '  make doctor | install | start | stop | restart | status | logs | open' \
+	  '  make doctor | init | start | stop | restart | status | logs | open' \
 	  '  make env | creds | versions | tmux | uninstall' \
 	  '  make release | link | build | test | lint | sync | setup' \
 	  '  make tools-install | tools-check | tools-fix-bundle | cnb-config' \
@@ -26,8 +26,10 @@ help:
 doctor:
 	@$(call dev,cmd_doctor)
 
-install:
-	@$(call dev,cmd_install_dev)
+init:
+	@$(call dev,cmd_init_dev)
+
+install: init
 
 start:
 	@$(call dev,cmd_start)
@@ -111,4 +113,4 @@ install-cli: cli
 	@case ":$$PATH:" in *":$(PREFIX)/bin:"*) ;; *) echo "注意：$(PREFIX)/bin 不在 PATH，先加进 PATH";; esac
 	@echo "命令名补全：新开终端生效；当前 shell 执行 rehash（zsh）或 hash -r（bash）"
 
-.PHONY: help doctor install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup tools-install tools-check tools-fix-bundle cnb-config cli install-cli
+.PHONY: help doctor init install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup tools-install tools-check tools-fix-bundle cnb-config cli install-cli

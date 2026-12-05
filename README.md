@@ -62,7 +62,7 @@ curl -fsSL --http1.1 --retry 5 --retry-all-errors https://github.com/insky2005/d
 装完 CLI 后：
 
 ```sh
-dshsactl install          # 默认拉取 GitHub Releases 里的最新发布件
+dshsactl init          # 默认拉取 GitHub Releases 里的最新发布件
 dshsactl start
 ```
 
@@ -83,7 +83,7 @@ make cli                                   # 生成自包含 dist/dshsactl
 make install-cli PREFIX=$HOME/.local       # 安装到 ~/.local/bin/dshsactl
 
 dshsactl doctor
-dshsactl install                           # 默认拉取最新发布件
+dshsactl init                           # 默认拉取最新发布件
 dshsactl start
 dshsactl status
 dshsactl open
@@ -94,14 +94,14 @@ dshsactl open
 运行时根默认 `~/.dshsa`，换位置：
 
 ```sh
-DSH_SUPERAGENT_HOME=/opt/dsh-superagent ./bin/dshsactl install
+DSH_SUPERAGENT_HOME=/opt/dsh-superagent ./bin/dshsactl init
 ```
 
 ## 快速开始（开发者）
 
 ```sh
 make doctor
-make install        # 默认开发模式：link .submodule/... 源码
+make init        # 默认开发模式：link .submodule/... 源码
 make start
 make status
 make lint
@@ -118,15 +118,15 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh
 
 `make release`、`make test` 这类命令只在源码仓库里可用；安装后的 `dshsactl` 里没有这些函数。
 
-## 安装 / 升级
+## 初始化 / 升级
 
 `.sa/versions/<ver>/`（或 `~/.dshsa/versions/<ver>/`）存放版本化安装，
 `current` 指向当前版本：
 
 ```sh
 make release                              # 测试 + 构建 + 打包到 .sa/releases/
-./bin/dshsactl install                    # 默认拉取 GitHub Releases 里的最新版
-./bin/dshsactl install --release <url|tgz|版本>   # 指定版本/离线
+./bin/dshsactl init                    # 默认拉取 GitHub Releases 里的最新版
+./bin/dshsactl init --release <url|tgz|版本>   # 指定版本/离线
 ./bin/dshsactl upgrade                    # 默认升级到最新，保留旧版本
 ./bin/dshsactl rollback                   # 回到上一个版本
 ./bin/dshsactl versions                   # 已安装版本与当前模式
