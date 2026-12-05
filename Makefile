@@ -1,10 +1,11 @@
 SHELL := /bin/bash
 REPO := $(CURDIR)
+PREFIX ?= $(HOME)/.local
 DEV_ENV := DSH_SUPERAGENT_HOME=$(REPO)/.sa SA_ALLOW_DEV=1 SA_CLI=make
 
 # 在 .sa 运行时根里执行库函数
 define dev
-$(DEV_ENV) bash -c 'set -e; . "$(REPO)/lib/superagent.sh"; $(1)'
+$(DEV_ENV) bash -c 'set -e; . "$(REPO)/lib/superagent.sh"; . "$(REPO)/lib/dev.sh"; $(1)'
 endef
 
 .DEFAULT_GOAL := help
@@ -19,6 +20,7 @@ help:
 	  '  make qoder-install | qoder-pat | qoder-status' \
 	  '  make tools-install | tools-check | tools-fix-bundle | cnb-config' \
 	  '  make upgrade ARGS="--release <tgz>"   # 升级 .sa 实例' \
+	  '  make cli | install-cli               # 生成/安装独立运行时 dshsactl' \
 	  '' \
 	  '使用者请用 ./bin/dshsactl ...（运行时根 ~/.local/share/dsh-superagent）'
 
@@ -26,7 +28,7 @@ doctor:
 	@$(call dev,cmd_doctor)
 
 install:
-	@$(call dev,cmd_install)
+	@$(call dev,cmd_install_dev)
 
 start:
 	@$(call dev,cmd_start)
@@ -109,4 +111,12 @@ tools-fix-bundle:
 cnb-config:
 	@$(call dev,cmd_cnb_config)
 
-.PHONY: help doctor install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup qoder-install qoder-pat qoder-status tools-install tools-check tools-fix-bundle cnb-config
+cli:
+	@./scripts/build-cli.sh dist/dshsactl
+
+install-cli: cli
+	@install -d "$(PREFIX)/bin"
+	@install -m 755 dist/dshsactl "$(PREFIX)/bin/dshsactl"
+	@echo "installed $(PREFIX)/bin/dshsactl"
+
+.PHONY: help doctor install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup qoder-install qoder-pat qoder-status tools-install tools-check tools-fix-bundle cnb-config cli install-cli

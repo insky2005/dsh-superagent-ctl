@@ -7,6 +7,9 @@
 
 下面以开发命令 `make` 为例；`dshsactl` 的安装/启动/升级命令相同，只是不带开发子命令。
 
+运行时 CLI 是单文件：`make cli` 生成 `dist/dshsactl`，`make install-cli PREFIX=$HOME/.local`
+安装到 `~/.local/bin/dshsactl`。开发命令在 `lib/dev.sh`，不会进入这个单文件。
+
 ## 快速开始
 
 ```sh

@@ -7,19 +7,28 @@ bundle 源码是独立的 git 仓库，以 submodule 形式挂在 `.submodule/ds
 
 | 命令 | 面向 | 运行时根 |
 |---|---|---|
-| `bin/dshsactl` | 使用者：安装、启动、升级、排障 | `~/.local/share/dsh-superagent`（`DSH_SUPERAGENT_HOME` 可覆盖） |
+| `bin/dshsactl` / `dist/dshsactl` | 使用者：安装、启动、升级、排障 | `~/.local/share/dsh-superagent`（`DSH_SUPERAGENT_HOME` 可覆盖） |
 | `make <target>` | 开发者：构建、发布、链接源码、同步上游 | `<repo>/.sa` |
 
-两者共享 `lib/superagent.sh`。`dshsactl` 不暴露开发命令，避免使用者误操作源码；
+代码按运行时/开发物理分开：
+
+- `lib/superagent.sh`：运行时公共实现，会被打进 `dist/dshsactl`
+- `lib/dev.sh`：开发命令（release/link/build/test/tools），只在仓库里由 Makefile source
+- `bin/dshsactl`：仓库内的运行时入口（source 上面的库）
+- `dist/dshsactl`：`make cli` 生成的 **单文件自包含 CLI**，安装后不依赖仓库，也不含开发命令
+
 Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 
 ## 布局
 
 ```
 .
-├── bin/dshsactl               # 运行时命令
+├── bin/dshsactl               # 仓库内运行时入口
 ├── Makefile                   # 开发命令
-├── lib/superagent.sh          # 公共实现
+├── lib/superagent.sh          # 运行时实现（进入 dist）
+├── lib/dev.sh                 # 开发命令实现（不进 dist）
+├── scripts/build-cli.sh       # 生成单文件 dshsactl
+├── dist/dshsactl              # make cli 产物，安装用
 ├── docs/                      # 文档索引见 docs/README.md
 ├── tools/                     # cnb-api / gh-agent 包装
 ├── .submodule/dsh-superagent-prototype/   # 源码 submodule（独立仓库）
@@ -36,12 +45,17 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 git clone --recurse-submodules <本仓库>
 cd dsh-superagent
 
-./bin/dshsactl doctor
-./bin/dshsactl install --release <tgz|版本号>   # 发布件由维护者构建
-./bin/dshsactl start
-./bin/dshsactl status
-./bin/dshsactl open
+make cli                                   # 生成自包含 dist/dshsactl
+make install-cli PREFIX=$HOME/.local       # 安装到 ~/.local/bin/dshsactl
+
+dshsactl doctor
+dshsactl install --release <tgz|版本号>     # 发布件由维护者构建
+dshsactl start
+dshsactl status
+dshsactl open
 ```
+
+也可以直接用仓库内的 `./bin/dshsactl`，它和 `dist/dshsactl` 是同一套运行时命令。
 
 运行时根默认 `~/.local/share/dsh-superagent`，换位置：
 
@@ -60,6 +74,15 @@ make lint
 ```
 
 Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.local/share/dsh-superagent`。
+
+开发构建命令和安装后的执行命令**不是同一组**：
+
+| 命令 | 实现 | 安装后是否存在 |
+|---|---|---|
+| install/start/stop/status/logs/open/env/creds/upgrade/rollback/qoder | `lib/superagent.sh` | 是 |
+| release/link/build/test/lint/sync/setup/tools/cnb-config | `lib/dev.sh` | 否 |
+
+`make release`、`make test` 这类命令只在源码仓库里可用；安装后的 `dshsactl` 里没有这些函数。
 
 ## 安装 / 升级
 
