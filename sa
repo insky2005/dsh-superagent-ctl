@@ -313,7 +313,7 @@ verify_bundle() {
 
 # 安装一个发布件：解包到 .sa/versions/<ver>，再用 file: 装进 profile
 install_release_ref() {
-  local ref="$1" tgz ver staging prev
+  local ref="$1" tgz ver staging prev canonical
   [ -n "$ref" ] || die "用法：--release <tgz|版本号>"
   if [ -f "$ref" ]; then
     tgz="$(cd "$(dirname "$ref")" && pwd)/$(basename "$ref")"
@@ -340,10 +340,10 @@ install_release_ref() {
     log "版本已存在，复用：$SA_VERSIONS/$ver"
   fi
 
-  case "$tgz" in
-    "$SA_RELEASES"/*) ;;
-    *) cp -f "$tgz" "$SA_RELEASES/" ;;
-  esac
+  # 统一存成规范文件名，rollback 才能按版本找回发布件
+  canonical="$SA_RELEASES/dsh-superagent-$ver.tgz"
+  [ "$tgz" = "$canonical" ] || cp -f "$tgz" "$canonical"
+  tgz="$canonical"
 
   ensure_profile
   printf 'registry=https://registry.npmjs.org/\n' > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
