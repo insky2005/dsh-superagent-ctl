@@ -22,7 +22,6 @@
 
 - [CNB Source 配置](guides/cnb-setup.md)：CNB 令牌、`cnb-api`、Policy、验证清单
 - [钉钉 Source 快速开始](guides/dingtalk-quickstart.md)：扫码建应用、Stream 模式、话题
-- [Qoder CN 接入](guides/qoder-cli.md)：社区模型插件与 PAT
 
 ## 方案设计（`design/`）
 

@@ -1,5 +1,7 @@
 # Qoder CLI 路径的「模型分级」为什么总是 Auto
 
+> **已停用**：qoder 相关命令已从 `dshsactl` / Makefile 移除（插件尚不成熟），本文只保留调研记录。
+
 > 结论：`@yeeeck/dsh-connect-qoder` 走的是 Qoder 的 CLI/agent 请求形态，**服务端按 auto 路由记账**，
 > 插件里传的 `model_config.key` 不会改变这一点。实测于 2026-11-28。
 

@@ -79,7 +79,7 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.loc
 
 | 命令 | 实现 | 安装后是否存在 |
 |---|---|---|
-| install/start/stop/status/logs/open/env/creds/upgrade/rollback/qoder | `lib/superagent.sh` | 是 |
+| install/start/stop/status/logs/open/env/creds/upgrade/rollback | `lib/superagent.sh` | 是 |
 | release/link/build/test/lint/sync/setup/tools/cnb-config | `lib/dev.sh` | 否 |
 
 `make release`、`make test` 这类命令只在源码仓库里可用；安装后的 `dshsactl` 里没有这些函数。

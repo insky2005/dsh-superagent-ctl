@@ -22,7 +22,6 @@ SA_DSH_VERSION="${SA_DSH_VERSION:-0.2.1-rc.3}"
 SA_REPO_URL="${SA_REPO_URL:-https://github.com/deepseek-ai/dsh-superagent-prototype.git}"
 SA_TMUX_SOCKET="${SA_TMUX_SOCKET:-dsh-superagent}"    # 专用 tmux server，隔离于你的其他会话
 SA_PORT_FILE="$SA_STATE/port"
-SA_SECRETS="$SA_STATE/secrets.env"                     # 本实例的密钥/环境变量（600），启动时注入
 SA_TOOLS="$SA_STATE/bin"                                # agent CLI 都装这里，和 dsh 一样不碰全局
 SA_CNB_CLI_DIR="$SA_TOOLCHAIN/cnb-cli"                  # 官方 @cnbcool/cnb-cli：与 dsh 平级、互不影响
 SA_GH_CONFIG="$SA_STATE/gh"                             # gh-agent 的 GH_CONFIG_DIR
@@ -119,13 +118,6 @@ load_env() {
   ensure_node
   SA_PORT_RESOLVED="$(resolve_port)"
   resolve_bundle
-  # 本实例的密钥/环境变量（如 QODERCN_PAT）从这里注入，不进 shell 历史
-  if [ -f "$SA_SECRETS" ]; then
-    set -a
-    # shellcheck disable=SC1090
-    . "$SA_SECRETS"
-    set +a
-  fi
   mkdir -p "$SA_ARTIFACTS"
   export DSH_HOME="$SA_HOME"
   export DSH_SUPERAGENT_ARTIFACTS="$SA_ARTIFACTS"
@@ -162,16 +154,6 @@ ensure_tmux_shim() {
 if [ "\${DSH_SA_TMUX_SHIM:-}" = "1" ]; then
   echo "sa: tmux shim 递归调用被拦截（真实 tmux: ${real}）" >&2
   exit 1
-fi
-# 把本实例的密钥变量推进 tmux 全局环境，保证新 pane 一定继承到
-if [ -f "$SA_SECRETS" ]; then
-  set -a; . "$SA_SECRETS"; set +a
-  for kv in QODERCN_PAT QODER_PAT QODER_OPENAPI_BASE_URL QODER_API_BASE_URL; do
-    eval "val=\\\$\$kv"
-    if [ -n "\${val:-}" ]; then
-      "$real" -L "$SA_TMUX_SOCKET" set-environment -g "\$kv" "\$val" >/dev/null 2>&1 || true
-    fi
-  done
 fi
 DSH_SA_TMUX_SHIM=1 exec "$real" -L "$SA_TMUX_SOCKET" "\$@"
 EOF
@@ -550,13 +532,6 @@ export SA_SRC="$SA_SRC"
 export DSH_SUPERAGENT_BUNDLE="$SA_BUNDLE"
 export DSH_SUPERAGENT_ARTIFACTS="$SA_ARTIFACTS"
 EOF
-  if [ -f "$SA_SECRETS" ]; then
-    local pat; pat="$(sed -n "s/^export QODERCN_PAT='\(.*\)'$/\1/p" "$SA_SECRETS" 2>/dev/null | head -1)"
-    if [ -n "$pat" ]; then
-      local mask; mask="$(printf '%s' "$pat" | cut -c1-6)"
-      echo "# 已注入 ${SA_SECRETS}（QODERCN_PAT = ${mask}…；需要手动跑 dsh 时：set -a; . \"$SA_SECRETS\"; set +a）"
-    fi
-  fi
 }
 
 cmd_creds() {
@@ -579,114 +554,6 @@ cmd_creds() {
   echo "  3) cordis.patch.yml 给 credentials 插件加 path: /path/to/creds.yaml"
   echo
   echo "想让环境变量生效：rm -f \"$dst\" 后再 export 并 dshsactl restart"
-}
-
-# ---------- Qoder CN（社区插件 @yeeeck/dsh-connect-qoder） ----------
-qoder_install() {
-  local prof="$SA_HOME/profiles/$SA_PROFILE"
-  [ -d "$prof" ] || die "profile 不存在，先 dshsactl install"
-  local dsh; dsh="$(dsh_bin)" || die "dsh 未安装，先 dshsactl install"
-  if grep -q 'dsh-connect-qoder' "$prof/package.json" 2>/dev/null; then
-    log "插件已安装：@yeeeck/dsh-connect-qoder"
-  else
-    log "安装 @yeeeck/dsh-connect-qoder → profile $SA_PROFILE"
-    printf 'registry=https://registry.npmjs.org/\n' > "$prof/.npmrc"
-    ( cd "$prof" && "$dsh" plugin --profile "$SA_PROFILE" add @yeeeck/dsh-connect-qoder >/dev/null ) \
-      || die "安装失败；看 $prof/.plugin-manager/logs/ 下的 pnpm.log（多半是 npm 源或代理）"
-  fi
-  # 它声明的 peer 依赖不会被 pnpm 装上；必须指向宿主同一份物理文件，
-  # 否则 import 报 ERR_MODULE_NOT_FOUND，而且运行日志里一个字都不报。
-  local tc="$SA_DSH_DIR/node_modules" scope
-  mkdir -p "$prof/node_modules"
-  for scope in @deepseek-ai @earendil-works; do
-    [ -d "$tc/$scope" ] || continue
-    ln -sfn "$tc/$scope" "$prof/node_modules/$scope"
-  done
-  log "宿主包已链接：@deepseek-ai @earendil-works（保证单例）"
-  if [ -f "$SA_SECRETS" ]; then
-    log "PAT 已配置；生效要 dshsactl restart"
-  else
-    warn "还没有 Qoder PAT：跑 dshsactl qoder pat 写入，再 dshsactl restart"
-  fi
-}
-
-qoder_pat() {
-  local pat="${SA_QODER_PAT:-}"
-  if [ -z "$pat" ]; then
-    printf 'Qoder CN PAT（pt- 开头，输入不回显）: ' >&2
-    read -rs pat
-    printf '\n' >&2
-  fi
-  [ -n "$pat" ] || die "PAT 为空，已取消"
-  case "$pat" in
-    pt-*) : ;;
-    *) warn "这个值不以 pt- 开头；Qoder CN 的个人访问令牌通常是 pt-…，请确认" ;;
-  esac
-  case "$pat" in
-    *"'"*) die "PAT 含单引号，无法安全写入；请在 Qoder 控制台重新生成" ;;
-  esac
-  umask 077
-  cat > "$SA_SECRETS" <<EOF
-# 由 dshsactl qoder pat 写入；只给本实例用。600 权限，不要提交到任何仓库。
-# 插件只读这几个变量名（源码 patEnvNames）：QODERCN_API_KEY / QODERCN_PERSONAL_ACCESS_TOKEN / QODERCN_PAT
-export QODERCN_PAT='$pat'
-export QODER_PAT='\$QODERCN_PAT'
-EOF
-  chmod 600 "$SA_SECRETS"
-  log "已写入 ${SA_SECRETS}（权限 600）"
-  log "让它生效：dshsactl restart（tmux 里那个 dsh 进程要重新继承环境）"
-}
-
-qoder_status() {
-  local prof="$SA_HOME/profiles/$SA_PROFILE"
-  local dsh; dsh="$(dsh_bin 2>/dev/null || true)"
-  echo "插件："
-  if grep -q 'dsh-connect-qoder' "$prof/package.json" 2>/dev/null; then
-    local ver
-    ver="$(sed -n 's/^ *"version": *"\(.*\)".*/\1/p' "$prof/node_modules/@yeeeck/dsh-connect-qoder/package.json" 2>/dev/null | head -1)"
-    echo "  已安装 @yeeeck/dsh-connect-qoder ${ver:-?}"
-  else
-    echo "  未安装（dshsactl qoder install）"
-  fi
-  echo "宿主包链接："
-  local scope
-  for scope in @deepseek-ai @earendil-works; do
-    if [ -L "$prof/node_modules/$scope" ]; then
-      echo "  $scope -> ok"
-    else
-      echo "  $scope -> 缺失（dshsactl qoder install 会补）"
-    fi
-  done
-  echo "PAT："
-  if [ -f "$SA_SECRETS" ]; then
-    local pat
-    pat="$(sed -n "s/^export QODERCN_PAT='\(.*\)'$/\1/p" "$SA_SECRETS" 2>/dev/null | head -1)"
-    if [ -n "$pat" ]; then
-      local mask; mask="$(printf '%s' "$pat" | cut -c1-6)"
-      echo "  已配置 ${mask}…（长度 ${#pat}，文件 $(stat -f '%Sp' "$SA_SECRETS")）"
-    else
-      echo "  文件存在，但没有 QODERCN_PAT"
-    fi
-  else
-    echo "  未配置（dshsactl qoder pat）"
-  fi
-  echo "配置树："
-  if [ -n "$dsh" ] && "$dsh" --profile "$SA_PROFILE" --dump-config 2>/dev/null | grep -q 'dsh-connect-qoder'; then
-    echo "  已挂载（llm-qoder）"
-  else
-    echo "  未出现在配置树"
-  fi
-  echo "  （运行中的进程要 dshsactl restart 才会重新加载）"
-}
-
-cmd_qoder() {
-  load_env
-  case "${1:-status}" in
-    install) qoder_install ;;
-    pat)     qoder_pat ;;
-    status)  qoder_status ;;
-    *)       die "用法：dshsactl qoder [install|pat|status]" ;;
-  esac
 }
 
 cmd_tmux() { load_env; ensure_tmux_shim; exec tmux "$@"; }
@@ -719,7 +586,6 @@ dsh-superagent 运行时 —— 隔离 DSH_HOME + 独立端口
   dshsactl versions                  已安装版本与当前模式
   dshsactl upgrade --release <tgz>   升级并保留旧版本
   dshsactl rollback                  回到上一个版本
-  dshsactl qoder [install|pat|status]  Qoder CN 模型接入
   dshsactl tmux [..]                 连到专用 tmux server
   dshsactl uninstall                 卸载说明
   dshsactl help [命令]               单个命令的细节
@@ -750,7 +616,6 @@ run_runtime() {
     versions)  cmd_versions ;;
     upgrade)   cmd_upgrade "$@" ;;
     rollback)  cmd_rollback ;;
-    qoder)     cmd_qoder "$@" ;;
     tmux)      cmd_tmux "$@" ;;
     uninstall) cmd_uninstall ;;
     help)      usage_runtime ;;

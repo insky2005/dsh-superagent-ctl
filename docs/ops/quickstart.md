@@ -51,9 +51,6 @@ make open        # 5. 打开面板（自动带 token）
 | `make tmux ARGS="..."` | 连到专用 tmux server |
 | `make uninstall` | 卸载说明 |
 | `make help` | 列出全部开发目标 |
-| `make qoder-install` | 把 Qoder CN 模型接进来（社区插件 + 宿主包链接） |
-| `make qoder-pat` | 交互式写入 Qoder CN PAT（不回显，存 `.sa/secrets.env` 600） |
-| `make qoder-status` | 插件 / 宿主链接 / PAT / 配置树 四项状态 |
 | `make lint` | 自检：语法 + 中文 locale 隐患（改过脚本后跑一下） |
 
 ## 目录（源码与运行时分离）
@@ -130,32 +127,6 @@ $DSH_HOME/.credentials.yaml   ← 面板里存的那份（最高优先级）
 - 文件优先级高于环境变量：想让 `DEEPSEEK_API_KEY` 生效，先 `rm -f .sa/dsh-home/.credentials.yaml`。
 - 面板里改 key **只写隔离环境**；反过来 `~/.dsh` 也不会被这个实例读到。
 - `make creds` 随时看当前文件是否存在、有没有盖掉环境变量。
-
-## Qoder CN（可选，社区插件）
-
-把 Qoder CN 的订阅额度接进来当模型用，全程在 `.sa` 内，不动 `~/.zshrc`：
-
-```sh
-make qoder-install     # 装 @yeeeck/dsh-connect-qoder + 链接宿主包
-make qoder-pat         # 粘贴 pt- 开头的 PAT（不回显）
-make qoder-status      # 四项检查
-make restart           # 生效
-```
-
-**三个关键事实**
-
-1. **PAT 不走面板、不进 `.credentials.yaml`**，只认环境变量。脚本把它写进 `.sa/secrets.env`（600），
-   在 `start/restart` 时注入，并由 tmux shim 推进专用 socket 的全局环境——所以 pane 一定拿得到。
-2. **插件声明的 peer 依赖不会被 pnpm 装上**。必须在 profile 里把宿主的
-   `@deepseek-ai` / `@earendil-works` **符号链接**过去，否则 `import` 报
-   `ERR_MODULE_NOT_FOUND`，而且**运行日志一个字都不报**，表现就是"模型没出现"。
-   `make qoder-install` 已经帮你做这件事（`make qoder-status` 可复查）。
-3. **macOS 读不到 Qoder 桌面端登录态**（那条解密链是 PowerShell + DPAPI，仅 Windows）。
-   在 Mac 上只有两条路：插件的浏览器设备登录，或环境变量 PAT。用 PAT 最确定。
-
-PAT 获取：<https://qoder.cn> → 设置 → 个人访问令牌 → 创建（`pt-` 前缀，只显示一次）。
-
-改完 PAT 必须 `make restart`——tmux 里那个 dsh 进程要重新继承环境。
 
 ## 装完之后还要做的（只能人工）
 

@@ -17,7 +17,6 @@ help:
 	  '  make doctor | install | start | stop | restart | status | logs | open' \
 	  '  make env | creds | versions | tmux | uninstall' \
 	  '  make release | link | build | test | lint | sync | setup' \
-	  '  make qoder-install | qoder-pat | qoder-status' \
 	  '  make tools-install | tools-check | tools-fix-bundle | cnb-config' \
 	  '  make upgrade ARGS="--release <tgz>"   # 升级 .sa 实例' \
 	  '  make cli | install-cli               # 生成/安装独立运行时 dshsactl' \
@@ -90,15 +89,6 @@ sync:
 setup:
 	@$(call dev,cmd_setup)
 
-qoder-install:
-	@$(call dev,cmd_qoder install)
-
-qoder-pat:
-	@$(call dev,cmd_qoder pat)
-
-qoder-status:
-	@$(call dev,cmd_qoder status)
-
 tools-install:
 	@$(call dev,cmd_tools install)
 
@@ -119,4 +109,4 @@ install-cli: cli
 	@install -m 755 dist/dshsactl "$(PREFIX)/bin/dshsactl"
 	@echo "installed $(PREFIX)/bin/dshsactl"
 
-.PHONY: help doctor install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup qoder-install qoder-pat qoder-status tools-install tools-check tools-fix-bundle cnb-config cli install-cli
+.PHONY: help doctor install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup tools-install tools-check tools-fix-bundle cnb-config cli install-cli
