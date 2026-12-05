@@ -587,7 +587,6 @@ cmd_uninstall() {
 彻底卸载（不可恢复）：
   dshsactl stop
   rm -rf "$SA_STATE"
-不会动 ~/.dsh（oh-my-dsh 应用）或 3080/3081。
 EOF
 }
 
