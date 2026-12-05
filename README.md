@@ -44,15 +44,10 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ## 远程安装（使用者）
 
 ```sh
-# 推荐（国内访问稳定）
-curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@v0.1.2/install.sh | bash
-```
-
-GitHub 直连（raw.githubusercontent.com 有时较慢）：
-
-```sh
 curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash
 ```
+
+> `raw.githubusercontent.com` 偶尔较慢；`install.sh` 支持 `DSH_SUPERAGENT_BASE` / `DSH_SUPERAGENT_FALLBACK_BASE` 指向镜像。
 
 安装器默认下载 **预构建的** `releases/dshsactl`，不下载源码、不需要 Node/pnpm；
 只有 `--source`/`--archive` 或预构建下载失败时才回退源码归档并现场拼装。
@@ -60,7 +55,7 @@ curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/i
 可选：同时安装发布件：
 
 ```sh
-curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@v0.1.2/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
+curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
 ```
 
 装完 CLI 后：

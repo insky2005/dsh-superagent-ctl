@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # dsh-superagent 远程安装器：只安装运行时 CLI，不需要 clone 仓库。
 #
-#   curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@v0.1.2/install.sh | bash
-#   （GitHub 直连：https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh）
+#   curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash
 #
 # 可选：
 #   ... | bash -s -- --release <tgz-url|tgz-path>   # 同时安装 bundle
@@ -32,8 +31,8 @@ usage() {
 
 环境变量：
   PREFIX  DSH_SUPERAGENT_REPO  DSH_SUPERAGENT_REF
-  DSH_SUPERAGENT_BASE       预构建 CLI 的 CDN 根
-  DSH_SUPERAGENT_RAW_BASE   GitHub raw 根
+  DSH_SUPERAGENT_BASE           预构建 CLI 的根（默认 GitHub raw）
+  DSH_SUPERAGENT_FALLBACK_BASE  CDN 回退根
   DSH_SUPERAGENT_HOME       运行时根，默认 ~/.dshsa
 EOF
 }
@@ -60,13 +59,13 @@ have tar  || die "缺 tar"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-BASE="${DSH_SUPERAGENT_BASE:-https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@v0.1.2}"
-RAW_BASE="${DSH_SUPERAGENT_RAW_BASE:-https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main}"
+BASE="${DSH_SUPERAGENT_BASE:-https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main}"
+FALLBACK_BASE="${DSH_SUPERAGENT_FALLBACK_BASE:-https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@main}"
 out=""
 
 if [ -z "$SOURCE" ] && [ -z "$ARCHIVE" ]; then
   have curl || die "缺 curl（远程安装需要它；离线可用 --source/--archive）"
-  for url in "$BASE/releases/dshsactl" "$RAW_BASE/releases/dshsactl"; do
+  for url in "$BASE/releases/dshsactl" "$FALLBACK_BASE/releases/dshsactl"; do
     echo "==> 下载 $url" >&2
     if curl -fsSL "$url" -o "$tmp/dshsactl" 2>/dev/null \
        && head -1 "$tmp/dshsactl" | grep -q '^#!/usr/bin/env bash' \
