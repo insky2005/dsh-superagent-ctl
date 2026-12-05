@@ -116,7 +116,7 @@ bundle 里默认 `disabled: true`。在**profile** 的 `cordis.patch.yml` 里打
   disabled: false
 ```
 
-然后重启实例（例如 `./sa restart`）。健康里应出现 `cnb` 一项，初始状态 `paused`。
+然后重启实例（例如 `./bin/dsadev restart`）。健康里应出现 `cnb` 一项，初始状态 `paused`。
 
 ## 5. 面板配置
 

@@ -11,7 +11,7 @@
 | 我们做过的事 | 位置 | 对上游的 diff |
 |---|---|---|
 | 隔离安装（DSH_HOME、profile、端口） | 工作区 `.sa/`、NaN/.dsh` 之外 | **0** |
-| `sa` 运行脚本 | 工作区根目录 `./sa` | **0**（不在仓库里） |
+| `sa` 运行脚本 | 工作区根目录 `./bin/dsadev` | **0**（不在仓库里） |
 | Qoder CN 插件 | profile 的 `node_modules`（符号链接到 toolchain） | **0**（没有写进源码树） |
 | 模型凭据 / secrets | `.sa/secrets.env`、钥匙串 | **0** |
 | **CNB Source** | `.submodule/dsh-superagent-prototype`（本次） | 见 §3 |
@@ -76,7 +76,7 @@
 4. 既有 setup 校验顺序不变（github 仍是必填，cnb 缺席不报错）。
 
 唯一可能"出事"的是 `src/app/setup.ts` 里那个分支：如果写成"cnb 未配置就抛错"，现有实例会起不来。
-**验收标准**：不启用 cnb 时，`./sa status` 仍然返回 3（等配置）/0（正常），行为与今天完全一致。
+**验收标准**：不启用 cnb 时，`./bin/dsadev status` 仍然返回 3（等配置）/0（正常），行为与今天完全一致。
 
 ### 4.2 对"从上游升级"
 
@@ -110,8 +110,8 @@
 
 1. `pnpm check`（= typecheck + test + build）全绿 —— 这是仓库自带的门禁
 2. `git diff --stat origin/main` 复核改动面，确认只有 §3 列出的文件
-3. **回归**：把 `.sa` 实例的 `link:` 指向该分支 → `./sa restart` →
-   - `./sa status` 与今天一致（GitHub 仍 ready，无 cnb 相关报错）
+3. **回归**：把 `.sa` 实例的 `link:` 指向该分支 → `./bin/dsadev restart` →
+   - `./bin/dsadev status` 与今天一致（GitHub 仍 ready，无 cnb 相关报错）
    - 面板 Superagent → Sources 只剩 GitHub 一张卡
    - 现有 issue #2 的 Ticket 历史不受影响
 4. **启用**：profile 的 `cordis.patch.yml` 加 `disabled: false` → 重启 → Sources 出现 CNB 卡片 →

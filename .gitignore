@@ -3,9 +3,11 @@
 .dsh/
 .pnpm-store/
 
-# 本地备份 / 构建产物
+# 本地备份 / 构建产物 / 安装测试
 backups/
 dist/
+.test-runtime/
+.test-home/
 *.tgz
 *.log
 
