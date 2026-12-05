@@ -40,13 +40,17 @@ git -C .submodule/dsh-superagent-prototype push origin feat/cnb-source
 git add .submodule/dsh-superagent-prototype && git commit -m "chore: bump bundle"
 ```
 
-> 当前 `.gitmodules` 的 URL 指向本机 `backups/remotes/dsh-superagent.git`（临时备份）。
-> 建好 fork 后替换：
->
-> ```sh
-> git submodule set-url .submodule/dsh-superagent-prototype <fork-url>
-> git -C .submodule/dsh-superagent-prototype remote set-url origin <fork-url>
-> ```
+源码 submodule 指向你的 fork：`git@github.com:insky2005/dsh-superagent-prototype.git`。
+
+- `origin` = 你的 fork（可写）
+- `upstream` = 官方 `deepseek-ai/dsh-superagent-prototype`（只读同步）
+- `backup` = 本机裸仓库 `backups/remotes/dsh-superagent.git`（临时备份，可删）
+
+首次拉取或换机器：
+
+```sh
+git submodule update --init --recursive
+```
 
 ## 安装 / 升级
 
