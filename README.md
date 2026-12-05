@@ -7,7 +7,7 @@ bundle 源码是独立的 git 仓库，以 submodule 形式挂在 `.submodule/ds
 
 | 命令 | 面向 | 运行时根 |
 |---|---|---|
-| `bin/dshsactl` / `dist/dshsactl` | 使用者：安装、启动、升级、排障 | `~/.local/share/dsh-superagent`（`DSH_SUPERAGENT_HOME` 可覆盖） |
+| `bin/dshsactl` / `dist/dshsactl` | 使用者：安装、启动、升级、排障 | `~/.dshsa`（`DSH_SUPERAGENT_HOME` 可覆盖） |
 | `make <target>` | 开发者：构建、发布、链接源码、同步上游 | `<repo>/.sa` |
 
 代码按运行时/开发物理分开：
@@ -36,7 +36,7 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ```
 
 - **源码**：`.submodule/dsh-superagent-prototype`，有自己的分支、远端和 tag。
-- **运行时**：`dshsactl` 默认用 `~/.local/share/dsh-superagent`，`make` 用仓库内 `.sa`。
+- **运行时**：`dshsactl` 默认用 `~/.dshsa`，`make` 用仓库内 `.sa`。
   两边都有 `dsh-home/`、`versions/`、`releases/`、`artifacts/`、`toolchain/`。
 
 ## 快速开始（使用者）
@@ -57,7 +57,7 @@ dshsactl open
 
 也可以直接用仓库内的 `./bin/dshsactl`，它和 `dist/dshsactl` 是同一套运行时命令。
 
-运行时根默认 `~/.local/share/dsh-superagent`，换位置：
+运行时根默认 `~/.dshsa`，换位置：
 
 ```sh
 DSH_SUPERAGENT_HOME=/opt/dsh-superagent ./bin/dshsactl install --release <tgz>
@@ -73,7 +73,7 @@ make status
 make lint
 ```
 
-Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.local/share/dsh-superagent`。
+Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dshsa`。
 
 开发构建命令和安装后的执行命令**不是同一组**：
 
@@ -86,7 +86,7 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.loc
 
 ## 安装 / 升级
 
-`.sa/versions/<ver>/`（或 `~/.local/share/dsh-superagent/versions/<ver>/`）存放版本化安装，
+`.sa/versions/<ver>/`（或 `~/.dshsa/versions/<ver>/`）存放版本化安装，
 `current` 指向当前版本：
 
 ```sh

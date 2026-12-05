@@ -3,7 +3,7 @@
 隔离 `DSH_HOME`、独立端口，**不动** `~/.dsh`（oh-my-dsh 应用）和 3080/3081。
 
 - 开发机：`make ...`，运行时根是仓库内 `.sa`
-- 其他人员：`./bin/dshsactl ...`，运行时根是 `~/.local/share/dsh-superagent`
+- 其他人员：`./bin/dshsactl ...`，运行时根是 `~/.dshsa`
 
 下面以开发命令 `make` 为例；`dshsactl` 的安装/启动/升级命令相同，只是不带开发子命令。
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # dsh-superagent 公共库：被 bin/dshsactl（运行时）和 Makefile（开发）引用。
 #   隔离 DSH_HOME + 独立端口，不碰 ~/.dsh（oh-my-dsh 应用）与 3080/3081。
-#   运行时根默认 ~/.local/share/dsh-superagent；开发时 Makefile 指到 <repo>/.sa。
+#   运行时根默认 ~/.dshsa；开发时 Makefile 指到 <repo>/.sa。
 # 注意：变量后面紧跟中文时必须写 ${VAR}，不能写 $VAR —— macOS 自带的 bash 3.2
 # 在 UTF-8 locale 下会把中文首字节吞进变量名，报 "unbound variable"。
 set -euo pipefail
 
 SA_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 SA_CLI="${SA_CLI:-dshsactl}"
-SA_STATE="${SA_STATE:-${DSH_SUPERAGENT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/dsh-superagent}}"
+SA_STATE="${SA_STATE:-${DSH_SUPERAGENT_HOME:-$HOME/.dshsa}}"
 
 # ---------- 可覆盖的配置（环境变量） ----------
 SA_HOME="${SA_DSH_HOME:-$SA_STATE/dsh-home}"          # 隔离的 DSH_HOME

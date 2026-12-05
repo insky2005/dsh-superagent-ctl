@@ -21,7 +21,7 @@ help:
 	  '  make upgrade ARGS="--release <tgz>"   # 升级 .sa 实例' \
 	  '  make cli | install-cli               # 生成/安装独立运行时 dshsactl' \
 	  '' \
-	  '使用者请用 ./bin/dshsactl ...（运行时根 ~/.local/share/dsh-superagent）'
+	  '使用者请用 ./bin/dshsactl ...（运行时根 ~/.dshsa）'
 
 doctor:
 	@$(call dev,cmd_doctor)
