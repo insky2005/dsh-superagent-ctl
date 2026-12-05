@@ -205,21 +205,22 @@ write_patch() {
   local state_dir="${SA_STATE_DIR:-$SA_HOME/state/$SA_PROFILE}"
   mkdir -p "$SA_STATE" "$state_dir" "$dir"
 
-  local web_block sa_block changed=0
+  local web_block sa_block cnb_block changed=0
   web_block=$'- id: webserver\n  config:\n    host: 127.0.0.1\n    port: '"$SA_PORT_RESOLVED"
   sa_block=$'- id: dsh-superagent\n  config:\n    stateDir: '"$state_dir"
+  cnb_block=$'- id: dsh-superagent-cnb\n  disabled: false'
 
   if [ ! -f "$file" ] || [ "${SA_FORCE_PATCH:-0}" = "1" ]; then
-    printf '# 由 dshsactl 生成：面板端口 + stateDir。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
-      "$web_block" "$sa_block" > "$file"
+    printf '# 由 dshsactl 生成：面板端口 + stateDir + CNB Source。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n%s\n' \
+      "$web_block" "$sa_block" "$cnb_block" > "$file"
     changed=1
   else
     # 空模板（只剩注释和 []）直接覆盖，否则只补缺失的条目，保留你手改的内容
     local meaningful
     meaningful="$(grep -vE '^[[:space:]]*(#.*)?$' "$file" | tr -d '[:space:]')"
     if [ -z "$meaningful" ] || [ "$meaningful" = "[]" ]; then
-      printf '# 由 dshsactl 生成：面板端口 + stateDir。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
-        "$web_block" "$sa_block" > "$file"
+      printf '# 由 dshsactl 生成：面板端口 + stateDir + CNB Source。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n%s\n' \
+        "$web_block" "$sa_block" "$cnb_block" > "$file"
       changed=1
     else
       local add=''
@@ -227,6 +228,10 @@ write_patch() {
       if ! grep -qE '^[[:space:]]*- id: dsh-superagent' "$file"; then
         if [ -n "$add" ]; then add="$add
 $sa_block"; else add="$sa_block"; fi
+      fi
+      if ! grep -qE '^[[:space:]]*- id: dsh-superagent-cnb' "$file"; then
+        if [ -n "$add" ]; then add="$add
+$cnb_block"; else add="$cnb_block"; fi
       fi
       if [ -n "$add" ]; then printf '\n%s\n' "$add" >> "$file"; changed=1; fi
     fi
