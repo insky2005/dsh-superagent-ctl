@@ -24,6 +24,13 @@ jobs:
         with:
           version: '11.7.0'
 
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tmux
+          git config --global user.name "dsh-superagent CI"
+          git config --global user.email "ci@example.invalid"
+
       - name: Build runtime CLI
         run: make cli
 
