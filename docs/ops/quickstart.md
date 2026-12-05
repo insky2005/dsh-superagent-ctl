@@ -49,7 +49,7 @@ make open        # 5. 打开面板（自动带 token）
 | `make env` | 打印隔离环境变量，可 `source` |
 | `make creds` | 看凭据文件状态 / 怎么单独配 |
 | `make tmux ARGS="..."` | 连到专用 tmux server |
-| `make uninstall` | 卸载说明 |
+| `make uninstall` | 停止服务并删除 `.sa`（会二次确认；`--all` 连 CLI） |
 | `make help` | 列出全部开发目标 |
 | `make lint` | 自检：语法 + 中文 locale 隐患（改过脚本后跑一下） |
 
