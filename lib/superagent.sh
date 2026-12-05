@@ -27,6 +27,7 @@ SA_CNB_CLI_DIR="$SA_TOOLCHAIN/cnb-cli"                  # 官方 @cnbcool/cnb-cl
 SA_GH_CONFIG="$SA_STATE/gh"                             # gh-agent 的 GH_CONFIG_DIR
 SA_CNB_TOKEN_FILE="$SA_STATE/cnb.token"                 # 本实例的 CNB PAT 文件（600）
 SA_RELEASES="$SA_STATE/releases"                        # make release 产出的 tgz
+SA_RELEASES_BASE="${DSH_SUPERAGENT_RELEASES_BASE:-https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@main/releases}"
 SA_VERSIONS="$SA_STATE/versions"                        # 版本化安装目录
 SA_CURRENT="$SA_STATE/current"                          # -> versions/<ver>
 SA_PREVIOUS="$SA_STATE/previous-version"                # 回滚目标
@@ -248,16 +249,40 @@ verify_bundle() {
 
 # 安装一个发布件：解包到 .sa/versions/<ver>，再用 file: 装进 profile
 install_release_ref() {
-  local ref="$1" tgz ver staging prev canonical
-  [ -n "$ref" ] || die "用法：--release <tgz|版本号>"
-  if [ -f "$ref" ]; then
-    tgz="$(cd "$(dirname "$ref")" && pwd)/$(basename "$ref")"
-  elif [ -f "$SA_RELEASES/dsh-superagent-$ref.tgz" ]; then
-    tgz="$SA_RELEASES/dsh-superagent-$ref.tgz"
-  elif [ -f "$ref.tgz" ]; then
-    tgz="$(cd "$(dirname "$ref.tgz")" && pwd)/$(basename "$ref.tgz")"
-  else
-    die "找不到发布包：${ref}（先 make release，或传 tgz 绝对路径）"
+  local ref="${1:-}" tgz="" ver staging prev canonical tmp=""
+  if [ -z "$ref" ]; then
+    ref="$SA_RELEASES_BASE/dsh-superagent-latest.tgz"
+  fi
+
+  case "$ref" in
+    http://*|https://*|file://*)
+      have curl || die "缺 curl，无法下载发布包"
+      mkdir -p "$SA_RELEASES"
+      tmp="$SA_RELEASES/.download-$$.tgz"
+      log "下载发布包：$ref"
+      curl -fsSL "$ref" -o "$tmp" || { rm -f "$tmp"; die "下载失败：$ref"; }
+      tgz="$tmp" ;;
+  esac
+
+  if [ -z "$tgz" ]; then
+    if [ -f "$ref" ]; then
+      tgz="$(cd "$(dirname "$ref")" && pwd)/$(basename "$ref")"
+    elif [ -f "$SA_RELEASES/dsh-superagent-$ref.tgz" ]; then
+      tgz="$SA_RELEASES/dsh-superagent-$ref.tgz"
+    elif [ -f "$ref.tgz" ]; then
+      tgz="$(cd "$(dirname "$ref.tgz")" && pwd)/$(basename "$ref.tgz")"
+    else
+      case "$ref" in
+        [0-9]*)
+          have curl || die "缺 curl，无法下载发布包"
+          mkdir -p "$SA_RELEASES"
+          tmp="$SA_RELEASES/.download-$$.tgz"
+          log "下载发布包：$ref"
+          curl -fsSL "$SA_RELEASES_BASE/dsh-superagent-$ref.tgz" -o "$tmp" || { rm -f "$tmp"; die "下载失败：$ref"; }
+          tgz="$tmp" ;;
+        *) die "找不到发布包：${ref}（默认会用 $SA_RELEASES_BASE 的最新版）" ;;
+      esac
+    fi
   fi
 
   ver="$(tar -xOf "$tgz" package/package.json 2>/dev/null | sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' | head -1)"
@@ -278,6 +303,7 @@ install_release_ref() {
   # 统一存成规范文件名，rollback 才能按版本找回发布件
   canonical="$SA_RELEASES/dsh-superagent-$ver.tgz"
   [ "$tgz" = "$canonical" ] || cp -f "$tgz" "$canonical"
+  if [ -n "$tmp" ]; then rm -f "$tmp"; fi
   tgz="$canonical"
 
   ensure_profile
@@ -304,16 +330,15 @@ cmd_upgrade() {
         ref="$1"; shift ;;
       --release=*)
         ref="$1"; ref="$(printf '%s' "$ref" | cut -d= -f2-)"; shift ;;
-      -*) die "用法：dshsactl upgrade --release <tgz|版本号>" ;;
+      -*) die "用法：dshsactl upgrade [--release <url|tgz|版本>]" ;;
       *) ref="$1"; shift ;;
     esac
   done
-  [ -n "$ref" ] || die "用法：dshsactl upgrade --release <tgz|版本号>"
   load_env
   [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || die "还没安装：dshsactl install"
   install_release_ref "$ref"
   log "重启以加载新版本"
-  cmd_restart || warn "重启失败；手动 make restart"
+  cmd_restart || warn "重启失败；手动 $SA_CLI restart"
 }
 
 cmd_rollback() {
@@ -326,7 +351,7 @@ cmd_rollback() {
   log "回滚到 $prev"
   install_release_ref "$tgz"
   log "重启以加载旧版本"
-  cmd_restart || warn "重启失败；手动 make restart"
+  cmd_restart || warn "重启失败；手动 $SA_CLI restart"
 }
 
 cmd_versions() {
@@ -396,11 +421,9 @@ cmd_install() {
         release="$1"; shift ;;
       --release=*)
         release="$1"; release="$(printf '%s' "$release" | cut -d= -f2-)"; shift ;;
-      *) die "用法：dshsactl install --release <tgz|版本号>" ;;
+      *) die "用法：dshsactl install [--release <url|tgz|版本>]" ;;
     esac
   done
-  [ -n "$release" ] || die "用法：dshsactl install --release <tgz|版本号>"
-
   install_checks
   log "状态目录：$SA_STATE"
   load_env
@@ -414,7 +437,7 @@ cmd_install() {
 
   echo
   log "安装完成"
-  echo "    模式：发布（版本见 $SA_CLI versions；升级用 $SA_CLI upgrade --release）"
+  echo "    模式：发布（版本见 $SA_CLI versions；升级用 $SA_CLI upgrade）"
   echo "    $SA_CLI start      启动（专用 tmux socket: ${SA_TMUX_SOCKET}）"
   echo "    $SA_CLI status     健康状态（0 正常 / 1 没跑 / 2 部件报错 / 3 等配置）"
   echo "    $SA_CLI open       面板 http://127.0.0.1:$SA_PORT_RESOLVED"
@@ -576,7 +599,7 @@ usage_runtime() {
 dsh-superagent 运行时 —— 隔离 DSH_HOME + 独立端口
 
   dshsactl doctor                    环境体检
-  dshsactl install --release <tgz>   安装发布件（解包到 versions/<ver>，file: 装进 profile）
+  dshsactl install [--release <url|tgz|版本>]  安装/重装（默认拉取最新发布件）
   dshsactl start|stop|restart        启停（专用 tmux socket: ${SA_TMUX_SOCKET}）
   dshsactl status                    健康状态（退出码 0/1/2/3）
   dshsactl logs [-f]                 最新启动日志
@@ -584,7 +607,7 @@ dsh-superagent 运行时 —— 隔离 DSH_HOME + 独立端口
   dshsactl env                       打印隔离环境变量
   dshsactl creds                     模型凭据文件说明
   dshsactl versions                  已安装版本与当前模式
-  dshsactl upgrade --release <tgz>   升级并保留旧版本
+  dshsactl upgrade [--release <url|tgz|版本>]  升级并保留旧版本（默认最新）
   dshsactl rollback                  回到上一个版本
   dshsactl tmux [..]                 连到专用 tmux server
   dshsactl uninstall                 卸载说明
@@ -600,11 +623,7 @@ run_runtime() {
   [ "$#" -gt 0 ] && shift
   case "$action" in
     doctor)    cmd_doctor ;;
-    install)
-      case "${1:-}" in
-        --release|--release=*) cmd_install "$@" ;;
-        *) die "运行时安装：dshsactl install --release <tgz|版本号>；开发安装用 make install" ;;
-      esac ;;
+    install)   cmd_install "$@" ;;
     start)     cmd_start ;;
     stop)      cmd_stop ;;
     restart)   cmd_restart ;;

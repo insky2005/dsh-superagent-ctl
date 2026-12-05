@@ -34,9 +34,9 @@ make open        # 5. 打开面板（自动带 token）
 |---|---|
 | `make doctor` | 体检：node / pnpm / git / python3 / tmux / gh / dsh / 端口 / 是否已初始化 |
 | `make install` | 装 dsh CLI（本地）→ 初始化源码 submodule → 构建 → 建 profile → 挂载 link → 写机器配置。**不复制任何凭据** |
-| `./bin/dshsactl install --release <tgz>` | 安装发布件：解包到 `<运行时根>/versions/<ver>`，以 `file:` 装进 profile |
+| `./bin/dshsactl install` | 默认拉取最新发布件，解包到 `<运行时根>/versions/<ver>`，以 `file:` 装进 profile |
 | `make release` | 测试 + 构建 + 打包到 `.sa/releases/` |
-| `./bin/dshsactl upgrade --release <tgz>` | 升级到发布件，保留旧版本 |
+| `./bin/dshsactl upgrade` | 默认升级到最新，保留旧版本 |
 | `./bin/dshsactl rollback` | 回到上一个版本 |
 | `./bin/dshsactl versions` | 列出已安装版本、当前模式与回滚目标 |
 | `make link` | 从发布模式切回开发模式（link 源码） |

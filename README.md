@@ -29,6 +29,7 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ├── lib/dev.sh                 # 开发命令实现（不进 dist）
 ├── scripts/build-cli.sh       # 生成单文件 dshsactl
 ├── install.sh                 # 远程安装器（curl | bash）
+├── releases/                  # 预构建 CLI + bundle tgz（远程安装源）
 ├── dist/dshsactl              # make cli 产物，安装用
 ├── docs/                      # 文档索引见 docs/README.md
 ├── tools/                     # cnb-api / gh-agent 包装
@@ -53,10 +54,20 @@ GitHub 直连（raw.githubusercontent.com 有时较慢）：
 curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash
 ```
 
-带发布件一起装：
+安装器默认下载 **预构建的** `releases/dshsactl`，不下载源码、不需要 Node/pnpm；
+只有 `--source`/`--archive` 或预构建下载失败时才回退源码归档并现场拼装。
+
+可选：同时安装发布件：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
+curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@main/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
+```
+
+装完 CLI 后：
+
+```sh
+dshsactl install          # 默认拉取 releases/ 里的最新发布件
+dshsactl start
 ```
 
 安装器只装运行时 CLI（默认 `~/.local/bin/dshsactl`），不会装开发命令；
@@ -78,7 +89,7 @@ make cli                                   # 生成自包含 dist/dshsactl
 make install-cli PREFIX=$HOME/.local       # 安装到 ~/.local/bin/dshsactl
 
 dshsactl doctor
-dshsactl install --release <tgz|版本号>     # 发布件由维护者构建
+dshsactl install                           # 默认拉取最新发布件
 dshsactl start
 dshsactl status
 dshsactl open
@@ -89,7 +100,7 @@ dshsactl open
 运行时根默认 `~/.dshsa`，换位置：
 
 ```sh
-DSH_SUPERAGENT_HOME=/opt/dsh-superagent ./bin/dshsactl install --release <tgz>
+DSH_SUPERAGENT_HOME=/opt/dsh-superagent ./bin/dshsactl install
 ```
 
 ## 快速开始（开发者）
@@ -119,9 +130,10 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh
 `current` 指向当前版本：
 
 ```sh
-make release                    # 测试 + 构建 + 打包到 .sa/releases/
-./bin/dshsactl install --release <tgz>    # 安装指定版本（不需要源码）
-./bin/dshsactl upgrade --release <tgz>    # 升级并保留旧版本，可回滚
+make release                              # 测试 + 构建 + 打包到 .sa/releases/
+./bin/dshsactl install                    # 默认拉取 releases/ 里的最新版
+./bin/dshsactl install --release <url|tgz|版本>   # 指定版本/离线
+./bin/dshsactl upgrade                    # 默认升级到最新，保留旧版本
 ./bin/dshsactl rollback                   # 回到上一个版本
 ./bin/dshsactl versions                   # 已安装版本与当前模式
 make link                       # 开发模式：切回 link 当前源码
