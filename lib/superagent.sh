@@ -599,7 +599,7 @@ cmd_uninstall() {
   esac
 
   if [ -e "$SA_STATE" ]; then
-    size="$(du -sh "$SA_STATE" 2>/dev/null | cut -f1 || true)"
+    size="$(du -sh "$SA_STATE" 2>/dev/null | cut -f1 | tr -d "[:space:]" || true)"
   fi
 
   echo "将删除运行时根：${SA_STATE}${size:+（${size}）}"
@@ -641,9 +641,6 @@ cmd_uninstall() {
   fi
 
   log "卸载完成"
-  echo "保留："
-  echo "  ~/.dsh（DSH 主应用）"
-  echo "  源码仓库与 submodule"
   if [ "$all" = 1 ]; then
     if [ -f "$SA_ROOT/lib/dev.sh" ]; then
       warn "开发目录里的 dshsactl 不删除：${SA_ROOT}/bin/dshsactl"
@@ -651,10 +648,14 @@ cmd_uninstall() {
       local self
       self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
       log "删除 CLI：${self}"
-      rm -f "$self" || warn "删除 CLI 失败：${self}"
+      if rm -f "$self"; then
+        echo "CLI 已删除：${self}"
+      else
+        warn "删除 CLI 失败：${self}"
+      fi
     fi
   else
-    echo "  ${SA_CLI}（CLI 本身）；加 --all 可删"
+    echo "CLI 保留：${SA_CLI}（加 --all 可一起删除）"
   fi
 }
 
