@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # dsh-superagent 运行时命令（安装 / 启动 / 升级 / 排障）
-# 与开发命令 dsadev 分开；本文件只暴露运行时命令。
+# 与 Makefile 开发命令分开；本文件只暴露运行时命令。
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
-export SA_CLI=dsactl
+export SA_CLI=dshsactl
 # shellcheck source=../lib/superagent.sh
 . "$REPO_ROOT/lib/superagent.sh"
 run_runtime "$@"

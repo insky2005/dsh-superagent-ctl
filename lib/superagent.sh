@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# dsh-superagent 公共库：被 bin/dsactl（运行时）和 bin/dsadev（开发）引用。
+# dsh-superagent 公共库：被 bin/dshsactl（运行时）和 Makefile（开发）引用。
 #   隔离 DSH_HOME + 独立端口，不碰 ~/.dsh（oh-my-dsh 应用）与 3080/3081。
-#   运行时根默认 ~/.dsh-superagent；开发时由 dsadev 指到 <repo>/.sa。
+#   运行时根默认 ~/.local/share/dsh-superagent；开发时 Makefile 指到 <repo>/.sa。
 # 注意：变量后面紧跟中文时必须写 ${VAR}，不能写 $VAR —— macOS 自带的 bash 3.2
 # 在 UTF-8 locale 下会把中文首字节吞进变量名，报 "unbound variable"。
 set -euo pipefail
 
 SA_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
-SA_CLI="${SA_CLI:-dsactl}"
-SA_STATE="${SA_STATE:-${DSH_SUPERAGENT_HOME:-$HOME/.dsh-superagent}}"
+SA_CLI="${SA_CLI:-dshsactl}"
+SA_STATE="${SA_STATE:-${DSH_SUPERAGENT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/dsh-superagent}}"
 
 # ---------- 可覆盖的配置（环境变量） ----------
 SA_HOME="${SA_DSH_HOME:-$SA_STATE/dsh-home}"          # 隔离的 DSH_HOME
@@ -27,7 +27,7 @@ SA_TOOLS="$SA_STATE/bin"                                # agent CLI 都装这里
 SA_CNB_CLI_DIR="$SA_TOOLCHAIN/cnb-cli"                  # 官方 @cnbcool/cnb-cli：与 dsh 平级、互不影响
 SA_GH_CONFIG="$SA_STATE/gh"                             # gh-agent 的 GH_CONFIG_DIR
 SA_CNB_TOKEN_FILE="$SA_STATE/cnb.token"                 # 本实例的 CNB PAT 文件（600）
-SA_RELEASES="$SA_STATE/releases"                        # dsadev release 产出的 tgz
+SA_RELEASES="$SA_STATE/releases"                        # make release 产出的 tgz
 SA_VERSIONS="$SA_STATE/versions"                        # 版本化安装目录
 SA_CURRENT="$SA_STATE/current"                          # -> versions/<ver>
 SA_PREVIOUS="$SA_STATE/previous-version"                # 回滚目标
@@ -158,7 +158,7 @@ ensure_tmux_shim() {
   mkdir -p "$SA_STATE/bin"
   cat > "$SA_STATE/bin/tmux" <<EOF
 #!/bin/sh
-# 由 dsadev 生成：把 tmux 调用绑到专用 socket（真实 tmux: ${real}）
+# 由 dshsactl 生成：把 tmux 调用绑到专用 socket（真实 tmux: ${real}）
 if [ "\${DSH_SA_TMUX_SHIM:-}" = "1" ]; then
   echo "sa: tmux shim 递归调用被拦截（真实 tmux: ${real}）" >&2
   exit 1
@@ -263,7 +263,7 @@ write_patch() {
   sa_block=$'- id: dsh-superagent\n  config:\n    stateDir: '"$state_dir"
 
   if [ ! -f "$file" ] || [ "${SA_FORCE_PATCH:-0}" = "1" ]; then
-    printf '# 由 dsadev 生成：面板端口 + stateDir。改端口后 dsadev restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
+    printf '# 由 dshsactl 生成：面板端口 + stateDir。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
       "$web_block" "$sa_block" > "$file"
     changed=1
   else
@@ -271,7 +271,7 @@ write_patch() {
     local meaningful
     meaningful="$(grep -vE '^[[:space:]]*(#.*)?$' "$file" | tr -d '[:space:]')"
     if [ -z "$meaningful" ] || [ "$meaningful" = "[]" ]; then
-      printf '# 由 dsadev 生成：面板端口 + stateDir。改端口后 dsadev restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
+      printf '# 由 dshsactl 生成：面板端口 + stateDir。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
         "$web_block" "$sa_block" > "$file"
       changed=1
     else
@@ -323,7 +323,7 @@ install_release_ref() {
   elif [ -f "$ref.tgz" ]; then
     tgz="$(cd "$(dirname "$ref.tgz")" && pwd)/$(basename "$ref.tgz")"
   else
-    die "找不到发布包：${ref}（先 dsadev release，或传 tgz 绝对路径）"
+    die "找不到发布包：${ref}（先 make release，或传 tgz 绝对路径）"
   fi
 
   ver="$(tar -xOf "$tgz" package/package.json 2>/dev/null | sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' | head -1)"
@@ -378,8 +378,8 @@ cmd_release() {
   tgz="$SA_RELEASES/$out"
   [ -f "$tgz" ] || die "打包失败：$out"
   log "发布件：$tgz"
-  echo "    dsadev install --release $tgz"
-  echo "    dsadev upgrade --release $tgz"
+  echo "    dshsactl install --release $tgz"
+  echo "    dshsactl upgrade --release $tgz"
 }
 
 cmd_upgrade() {
@@ -392,29 +392,29 @@ cmd_upgrade() {
         ref="$1"; shift ;;
       --release=*)
         ref="$1"; ref="$(printf '%s' "$ref" | cut -d= -f2-)"; shift ;;
-      -*) die "用法：dsadev upgrade --release <tgz|版本号>" ;;
+      -*) die "用法：dshsactl upgrade --release <tgz|版本号>" ;;
       *) ref="$1"; shift ;;
     esac
   done
-  [ -n "$ref" ] || die "用法：dsadev upgrade --release <tgz|版本号>"
+  [ -n "$ref" ] || die "用法：dshsactl upgrade --release <tgz|版本号>"
   load_env
-  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || die "还没安装：dsadev install"
+  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || die "还没安装：dshsactl install"
   install_release_ref "$ref"
   log "重启以加载新版本"
-  cmd_restart || warn "重启失败；手动 dsadev restart"
+  cmd_restart || warn "重启失败；手动 make restart"
 }
 
 cmd_rollback() {
   local prev tgz
   load_env
   prev="$(cat "$SA_PREVIOUS" 2>/dev/null || true)"
-  [ -n "$prev" ] || die "没有回滚目标（先 dsadev upgrade）"
+  [ -n "$prev" ] || die "没有回滚目标（先 dshsactl upgrade）"
   tgz="$SA_RELEASES/dsh-superagent-$prev.tgz"
   [ -f "$tgz" ] || die "找不到旧版本发布包：$tgz"
   log "回滚到 $prev"
   install_release_ref "$tgz"
   log "重启以加载旧版本"
-  cmd_restart || warn "重启失败；手动 dsadev restart"
+  cmd_restart || warn "重启失败；手动 make restart"
 }
 
 cmd_versions() {
@@ -446,7 +446,7 @@ cmd_link() {
   ensure_build
   ensure_plugin
   log "已切换到开发模式（profile → link:${SA_SRC}）"
-  cmd_restart || warn "重启失败；手动 dsadev restart"
+  cmd_restart || warn "重启失败；手动 make restart"
 }
 
 # ---------- 命令 ----------
@@ -462,7 +462,7 @@ cmd_doctor() {
   if have python3; then row "python3 3.8+" "$(python3 -V 2>&1 | awk '{print $2}')" "OK"; else row "python3" "-" "FAIL"; rc=1; fi
   if have tmux; then row "tmux" "$(tmux -V | awk '{print $2}')" "OK"; else row "tmux" "-" "FAIL brew install tmux"; rc=1; fi
   if have gh; then row "GitHub CLI 2.48+" "$(gh --version | head -1 | awk '{print $3}')" "OK"; else row "gh" "-" "WARN 未装（GitHub Source 不可用）"; fi
-  if dsh_bin >/dev/null 2>&1; then row "dsh CLI" "$("$(dsh_bin)" --version 2>/dev/null | tail -1)" "OK"; else row "dsh CLI" "-" "未装（dsadev install 会装）"; fi
+  if dsh_bin >/dev/null 2>&1; then row "dsh CLI" "$("$(dsh_bin)" --version 2>/dev/null | tail -1)" "OK"; else row "dsh CLI" "-" "未装（dshsactl install 会装）"; fi
 
   local p; p="$(resolve_port 2>/dev/null || echo -)"
   if [ "$p" != "-" ]; then
@@ -470,7 +470,7 @@ cmd_doctor() {
   fi
   row "隔离 DSH_HOME" "$SA_HOME" "$([ -d "$SA_HOME" ] && echo 已初始化 || echo 未初始化)"
   echo
-  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || warn "还没装：dsadev install"
+  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || warn "还没装：dshsactl install"
   exit "$rc"
 }
 
@@ -485,12 +485,12 @@ cmd_install() {
       --release=*)
         release="$1"; release="$(printf '%s' "$release" | cut -d= -f2-)"; shift ;;
       --dev) release=""; shift ;;
-      *) die "用法：dsadev install [--release <tgz|版本号>]（默认开发模式 link 源码）" ;;
+      *) die "用法：dshsactl install [--release <tgz|版本号>]（默认开发模式 link 源码）" ;;
     esac
   done
 
   if [ -z "$release" ] && [ "${SA_ALLOW_DEV:-0}" != "1" ]; then
-    die "运行时安装：dsactl install --release <tgz|版本号>；开发安装用 dsadev install"
+    die "运行时安装：dshsactl install --release <tgz|版本号>；开发安装用 make install"
   fi
 
   log "状态目录：$SA_STATE"
@@ -631,7 +631,7 @@ cmd_open() {
 cmd_env() {
   load_env
   cat <<EOF
-# source 这段进入隔离环境：dsadev env > /tmp/sa.env && . /tmp/sa.env
+# source 这段进入隔离环境：dshsactl env > /tmp/sa.env && . /tmp/sa.env
 export DSH_HOME="$SA_HOME"
 export PATH="$SA_DSH_DIR/node_modules/.bin:$SA_STATE/bin:\$PATH"
 export DSH_SUPERAGENT_PROFILE="$SA_PROFILE"
@@ -668,14 +668,14 @@ cmd_creds() {
   echo "  2) export DEEPSEEK_API_KEY=sk-…  → 文件里没有该条目时才生效"
   echo "  3) cordis.patch.yml 给 credentials 插件加 path: /path/to/creds.yaml"
   echo
-  echo "想让环境变量生效：rm -f \"$dst\" 后再 export 并 dsadev restart"
+  echo "想让环境变量生效：rm -f \"$dst\" 后再 export 并 dshsactl restart"
 }
 
 # ---------- Qoder CN（社区插件 @yeeeck/dsh-connect-qoder） ----------
 qoder_install() {
   local prof="$SA_HOME/profiles/$SA_PROFILE"
-  [ -d "$prof" ] || die "profile 不存在，先 dsadev install"
-  local dsh; dsh="$(dsh_bin)" || die "dsh 未安装，先 dsadev install"
+  [ -d "$prof" ] || die "profile 不存在，先 dshsactl install"
+  local dsh; dsh="$(dsh_bin)" || die "dsh 未安装，先 dshsactl install"
   if grep -q 'dsh-connect-qoder' "$prof/package.json" 2>/dev/null; then
     log "插件已安装：@yeeeck/dsh-connect-qoder"
   else
@@ -694,9 +694,9 @@ qoder_install() {
   done
   log "宿主包已链接：@deepseek-ai @earendil-works（保证单例）"
   if [ -f "$SA_SECRETS" ]; then
-    log "PAT 已配置；生效要 dsadev restart"
+    log "PAT 已配置；生效要 dshsactl restart"
   else
-    warn "还没有 Qoder PAT：跑 dsadev qoder pat 写入，再 dsadev restart"
+    warn "还没有 Qoder PAT：跑 dshsactl qoder pat 写入，再 dshsactl restart"
   fi
 }
 
@@ -717,14 +717,14 @@ qoder_pat() {
   esac
   umask 077
   cat > "$SA_SECRETS" <<EOF
-# 由 dsadev qoder pat 写入；只给本实例用。600 权限，不要提交到任何仓库。
+# 由 dshsactl qoder pat 写入；只给本实例用。600 权限，不要提交到任何仓库。
 # 插件只读这几个变量名（源码 patEnvNames）：QODERCN_API_KEY / QODERCN_PERSONAL_ACCESS_TOKEN / QODERCN_PAT
 export QODERCN_PAT='$pat'
 export QODER_PAT='\$QODERCN_PAT'
 EOF
   chmod 600 "$SA_SECRETS"
   log "已写入 ${SA_SECRETS}（权限 600）"
-  log "让它生效：dsadev restart（tmux 里那个 dsh 进程要重新继承环境）"
+  log "让它生效：dshsactl restart（tmux 里那个 dsh 进程要重新继承环境）"
 }
 
 qoder_status() {
@@ -736,7 +736,7 @@ qoder_status() {
     ver="$(sed -n 's/^ *"version": *"\(.*\)".*/\1/p' "$prof/node_modules/@yeeeck/dsh-connect-qoder/package.json" 2>/dev/null | head -1)"
     echo "  已安装 @yeeeck/dsh-connect-qoder ${ver:-?}"
   else
-    echo "  未安装（dsadev qoder install）"
+    echo "  未安装（dshsactl qoder install）"
   fi
   echo "宿主包链接："
   local scope
@@ -744,7 +744,7 @@ qoder_status() {
     if [ -L "$prof/node_modules/$scope" ]; then
       echo "  $scope -> ok"
     else
-      echo "  $scope -> 缺失（dsadev qoder install 会补）"
+      echo "  $scope -> 缺失（dshsactl qoder install 会补）"
     fi
   done
   echo "PAT："
@@ -758,7 +758,7 @@ qoder_status() {
       echo "  文件存在，但没有 QODERCN_PAT"
     fi
   else
-    echo "  未配置（dsadev qoder pat）"
+    echo "  未配置（dshsactl qoder pat）"
   fi
   echo "配置树："
   if [ -n "$dsh" ] && "$dsh" --profile "$SA_PROFILE" --dump-config 2>/dev/null | grep -q 'dsh-connect-qoder'; then
@@ -766,7 +766,7 @@ qoder_status() {
   else
     echo "  未出现在配置树"
   fi
-  echo "  （运行中的进程要 dsadev restart 才会重新加载）"
+  echo "  （运行中的进程要 dshsactl restart 才会重新加载）"
 }
 
 cmd_qoder() {
@@ -775,13 +775,13 @@ cmd_qoder() {
     install) qoder_install ;;
     pat)     qoder_pat ;;
     status)  qoder_status ;;
-    *)       die "用法：dsadev qoder [install|pat|status]" ;;
+    *)       die "用法：dshsactl qoder [install|pat|status]" ;;
   esac
 }
 
 cmd_lint() {
   local file bad rc=0
-  for file in "$SA_ROOT/lib/superagent.sh" "$SA_ROOT/bin/dsactl" "$SA_ROOT/bin/dsadev"; do
+  for file in "$SA_ROOT/lib/superagent.sh" "$SA_ROOT/bin/dshsactl" "$SA_ROOT/bin/dshsactl"; do
     [ -f "$file" ] || continue
     bad="$(perl -ne 'print "  $ARGV line $.: $_" if /\$[A-Za-z_][A-Za-z0-9_]*(?=[\x80-\xff])/' "$file" 2>/dev/null || true)"
     if [ -n "$bad" ]; then
@@ -803,7 +803,7 @@ cmd_tmux() { load_env; ensure_tmux_shim; exec tmux "$@"; }
 cmd_uninstall() {
   cat <<EOF
 彻底卸载（不可恢复）：
-  dsadev stop
+  dshsactl stop
   rm -rf "$SA_STATE"
 不会动 ~/.dsh（oh-my-dsh 应用）或 3080/3081。
 EOF
@@ -825,7 +825,7 @@ tools_fix_bundle() {
   fi
   ln -sfn "$SA_DSH_SCOPE" "$dir"
   log "已把 bundle 的 @deepseek-ai 指向运行时（单实例，版本一致）"
-  warn "需要重启才生效：dsadev restart"
+  warn "需要重启才生效：dshsactl restart"
 }
 
 cmd_tools() {
@@ -833,7 +833,7 @@ cmd_tools() {
     install) tools_install ;;
     check)   tools_check ;;
     fix-bundle|fixbundle) tools_fix_bundle ;;
-    *) die "用法：dsadev tools [install|check|fix-bundle]" ;;
+    *) die "用法：make tools-install / make tools-check / make tools-fix-bundle" ;;
   esac
 }
 
@@ -887,7 +887,7 @@ tools_check() {
   if [ -x "$cnb" ]; then
     value="$("$cnb" --version 2>/dev/null | head -1)"; printf 'OK   %s\n' "$value"
   else
-    printf 'FAIL 未安装（dsadev tools install）\n'; rc=1
+    printf 'FAIL 未安装（make tools-install）\n'; rc=1
   fi
 
   printf '%-22s' 'cnb-api'
@@ -896,7 +896,7 @@ tools_check() {
   if [ -x "$SA_TOOLS/cnb-api" ]; then value="$("$SA_TOOLS/cnb-api" 2>&1 || true)"; fi
   case "$value" in
     usage:*) printf 'OK   可执行\n' ;;
-    *)       printf 'FAIL 缺失或不可执行（dsadev tools install）\n'; rc=1 ;;
+    *)       printf 'FAIL 缺失或不可执行（make tools-install）\n'; rc=1 ;;
   esac
 
   printf '%-22s' 'gh-agent'
@@ -907,7 +907,7 @@ tools_check() {
       printf 'WARN 可执行但未登录（%s auth login）\n' "$SA_TOOLS/gh-agent"
     fi
   else
-    printf 'FAIL 未安装（dsadev tools install）\n'; rc=1
+    printf 'FAIL 未安装（make tools-install）\n'; rc=1
   fi
 
   printf '%-22s' 'CNB PAT 文件'
@@ -921,7 +921,7 @@ tools_check() {
   if [ -L "$bundle" ]; then
     printf 'OK   指向运行时的同版本包\n'
   elif [ -d "$bundle" ]; then
-    printf 'WARN 是独立副本（版本可能与运行时不一致）：dsadev tools fix-bundle\n'
+    printf 'WARN 是独立副本（版本可能与运行时不一致）：make tools-fix-bundle\n'
   else
     printf 'OK   无独立副本（按运行时解析）\n'
   fi
@@ -932,7 +932,7 @@ tools_check() {
 cmd_cnb_config() {
   load_env
   local api="$DSH_SUPERAGENT_URL/orchestrator/api"
-  [ -x "$SA_TOOLS/cnb-api" ] || die "先 dsadev tools install（没有 ${SA_TOOLS}/cnb-api）"
+  [ -x "$SA_TOOLS/cnb-api" ] || die "先 make tools-install（没有 ${SA_TOOLS}/cnb-api）"
   python3 - "$api" "$SA_TOOLS/cnb-api" "$SA_CNB_TOKEN_FILE" <<'PY'
 import json, sys, urllib.request
 api, cli, token_file = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -947,7 +947,7 @@ def call(method, path, body=None):
 settings = call('GET', '/settings')
 source = next((item for item in settings['sources'] if item['id'] == 'cnb'), None)
 if source is None:
-    raise SystemExit('面板里没有 cnb 来源：先 dsadev start 让插件注册')
+    raise SystemExit('面板里没有 cnb 来源：先 make start 让插件注册')
 value = dict(source['value'])
 config = dict(value['config'])
 config['cli'] = cli
@@ -984,9 +984,9 @@ cmd_setup() {
 
   log "⑤ 把 CNB 来源指向实例内的 cnb-api"
   if [ -f "$SA_CNB_TOKEN_FILE" ]; then
-    cmd_cnb_config || warn "配置 CNB 来源失败（服务刚起来？稍后重跑 dsadev cnb-config）"
+    cmd_cnb_config || warn "配置 CNB 来源失败（服务刚起来？稍后重跑 make cnb-config）"
   else
-    warn "还没有 ${SA_CNB_TOKEN_FILE}；把 PAT 写进去后跑 dsadev cnb-config"
+    warn "还没有 ${SA_CNB_TOKEN_FILE}；把 PAT 写进去后跑 make cnb-config"
   fi
 
   log "⑥ 状态"
@@ -996,244 +996,33 @@ cmd_setup() {
 下一步：
   1. 面板 → 设置 → 来源 → CNB：确认 cli 与 PAT 文件两栏
   2. 在 CNB issue 里 @ 智能体发一条需求
-  3. 看状态 dsadev status；看日志 dsadev logs -f
+  3. 看状态 make status；看日志 dshsactl logs -f
 EOF
 }
-
-usage() {
-  cat <<EOF
-dsh-superagent 开发命令（dsadev）—— 运行时命令也可以直接透传
-
-  dsadev doctor      环境体检（只读，全绿再 install）
-  dsadev install     安装（默认开发模式 link 源码；--release <tgz> 装发布件）
-  dsadev release     测试 + 构建 + 打包到 .sa/releases/
-  dsadev upgrade     升级到发布件（保留旧版，可回滚）
-  dsadev rollback    回到上一个版本
-  dsadev versions    列出已安装版本与当前模式
-  dsadev link        切回开发模式（link 源码）
-  dsadev start       后台启动
-  dsadev stop        优雅停止
-  dsadev restart     重启
-  dsadev status      健康状态（退出码 0/1/2/3）
-  dsadev logs [-f]   最新启动日志
-  dsadev open        打开面板（自动带上 token）
-  dsadev env         打印隔离环境变量，可 source
-  dsadev creds       看模型凭据文件状态 / 怎么配
-  dsadev qoder       Qoder CN 插件：install（装）| pat（写 PAT）| status（查）
-  dsadev setup       一条命令：体检 + 安装 + agent CLI + 启动 + 指向 CNB 来源
-  dsadev tools       agent CLI：install（装 cnb-api/gh-agent）| check（自检）
-  dsadev cnb-config  把面板里的 CNB 来源指向本实例的 cnb-api 与 PAT 文件
-  dsadev lint        自检脚本（语法 + 中文 locale 隐患）
-  dsadev tmux [..]   连到专用 tmux server（socket: ${SA_TMUX_SOCKET}）
-  dsadev uninstall   卸载说明
-  dsadev help [命令] 看某个命令的细节（例：dsadev help status）
-
-可覆盖的环境变量：
-  SA_DSH_HOME SA_PORT SA_PROFILE SA_SRC SA_STATE SA_DSH_VERSION SA_FORCE_PATCH
-  SA_ARTIFACTS SA_RELEASES SA_VERSIONS SA_RELEASE_TEST
-
-当前状态：
-  隔离 DSH_HOME   $SA_HOME
-  面板端口        $(cat "$SA_PORT_FILE" 2>/dev/null || echo '未分配（install 时自动挑 3082+）')
-  已安装          $([ -d "$SA_HOME/profiles/$SA_PROFILE" ] && echo 是 || echo '否（先 dsadev install）')
-EOF
-}
-
-usage_cmd() {
-  case "$1" in
-    doctor) cat <<'EOF'
-dsadev doctor
-  只读体检，不安装、不改配置。检查 node / pnpm / git / python3 / tmux / gh / dsh、
-  面板端口是否空闲、隔离 DSH_HOME 是否已初始化。
-  全部 OK 时退出码 0；有 FAIL 时退出码 1。
-EOF
-    ;;
-    install) cat <<'EOF'
-install [--release <tgz|版本号>]
-  幂等安装，可反复跑。
-
-  运行时安装（dsactl）：
-    install --release <tgz>   把 tgz 解包到 <运行时根>/versions/<ver>，
-                              再以 file: 装进 profile；不需要源码或构建
-
-  开发安装（dsadev）：
-    install                   检查 submodule → pnpm install && build →
-                              建 profile → 以 link: 挂载源码
-
-  共同步骤：检查依赖、选端口（SA_PORT 优先）、装 dsh CLI 到
-  <运行时根>/toolchain、写 cordis.patch.yml。
-  凭据：一个字节都不复制，启动后在面板填或 export DEEPSEEK_API_KEY。
-  重建配置：SA_FORCE_PATCH=1 install
-EOF
-    ;;
-    release) cat <<'EOF'
-dsadev release
-  pnpm install && pnpm build → pnpm test → npm pack。
-  产物在 .sa/releases/dsh-superagent-<version>.tgz，包含 lib、prompts、
-  skills、locale 和 scripts/dsh-superagent。
-  SA_RELEASE_TEST=0 跳过测试；版本号来自 .submodule/dsh-superagent-prototype/package.json。
-EOF
-    ;;
-    upgrade) cat <<'EOF'
-dsadev upgrade --release <tgz|版本号>
-  装新版本到 .sa/versions/<ver>，切换 .sa/current，再把 profile 指过去，
-  最后重启。旧版本保留在 .sa/versions 与 .sa/releases，可用 dsadev rollback 回退。
-  数据库迁移不可逆，升级前备份 .sa/dsh-home/state/<profile>。
-EOF
-    ;;
-    rollback) cat <<'EOF'
-dsadev rollback
-  回到 .sa/previous-version 记录的版本（dsadev upgrade 会写这个文件）。
-  只换 bundle 与 .sa/current，.sa/dsh-home 的状态不动。
-EOF
-    ;;
-    versions) cat <<'EOF'
-dsadev versions
-  打印当前模式（开发 link / 发布 file）与 .sa/versions 下的版本，
-  标出 current 和 rollback 目标。
-EOF
-    ;;
-    link) cat <<'EOF'
-dsadev link
-  从发布模式切回开发模式：构建源码，把 profile 依赖改成 link:.submodule/dsh-superagent-prototype，
-  然后重启。.sa/versions 里的版本保留，随时可再 install --release。
-EOF
-    ;;
-    start) cat <<'EOF'
-dsadev start [--timeout 60]
-  在专用 tmux server（socket dsh-superagent）里后台启动 dsh --profile superagent。
-  会把 DSH_HOME、PATH、端口一并注入，所以不受你当前 nvm 版本切换影响。
-  已运行则不会起第二份；等待运行时就绪，最多 60 秒（--timeout 可调）。
-  退出码同 status。
-EOF
-    ;;
-    stop) cat <<'EOF'
-dsadev stop [--stop-timeout 300]
-  优雅停止：先让正在跑的 Executor 收尾，最多等 5 分钟，不强杀。
-  停止后写 manually-stopped 标记，自动恢复不再拉起，直到 dsadev start。
-EOF
-    ;;
-    restart) cat <<'EOF'
-dsadev restart
-  先 stop 再 start。用于改完端口/配置后让服务重新加载。
-EOF
-    ;;
-    status) cat <<'EOF'
-dsadev status
-  从编排器的 /orchestrator/api/state 读健康状态。退出码：
-    0  正常运行
-    1  没在跑 / 重复实例 / 无响应      → dsadev start
-    2  有部件报错（errors 里有 detail） → 重启修不了，要人工处理
-    3  在等配置（setup 里有 detail）    → 去面板补必填项
-  首次启动返回 3 且报 repositoryUnset 属正常：它在等你填 GitHub 仓库。
-EOF
-    ;;
-    logs) cat <<'EOF'
-dsadev logs [-f]
-  打开 .sa/artifacts/ 下最新的启动日志。
-  -f 跟随。面板的登录 token 也在这里：dsadev logs | grep token=
-EOF
-    ;;
-    open) cat <<'EOF'
-dsadev open
-  从最新日志里抓 ?token= 拼出完整 URL 再用浏览器打开。
-  直接敲 http://127.0.0.1:3082 会 401，因为面板要带 token。
-EOF
-    ;;
-    env) cat <<'EOF'
-dsadev env
-  打印隔离环境的 export 语句，便于手动操作：
-    dsadev env > /tmp/sa.env && . /tmp/sa.env
-    dsh --profile superagent --dump-config | less
-EOF
-    ;;
-    creds) cat <<'EOF'
-dsadev creds
-  显示隔离环境的凭据文件 .sa/dsh-home/.credentials.yaml 是否存在、是否已有
-  DEEPSEEK_API_KEY（会盖住同名环境变量），以及三种配置方式的优先级。
-  本脚本从不复制任何外部凭据。
-EOF
-    ;;
-    setup) cat <<'EOF'
-dsadev setup
-  一条命令走完：doctor → install（未装时）→ tools install → start/restart →
-  cnb-config → status。适合新机器一次到位；已装好的实例可以只跑其中一段。
-EOF
-    ;;
-    tools) cat <<'EOF'
-dsadev tools [install|check]
-  agent CLI 全部装在 .sa 下，和 dsh 一样不碰全局 npm：
-    .sa/cnb-cli   @cnbcool/cnb-cli（官方 CLI，独立目录，绝不并进 toolchain）
-    .sa/bin       cnb-api（适配脚本）、gh-agent（GH_CONFIG_DIR=.sa/gh）
-    .sa/cnb.token 本实例的 CNB PAT（600）
-  check 会顺带报告 gh 登录态与 PAT 是否存在。
-EOF
-    ;;
-    cnb-config) cat <<'EOF'
-dsadev cnb-config
-  读面板设置，把来源 cnb 的 cli 指向 .sa/bin/cnb-api、tokenFile 指向 .sa/cnb.token，
-  然后保存（立即生效，不需要重启）。服务没跑时先 dsadev start。
-EOF
-    ;;
-    qoder) cat <<'EOF'
-dsadev qoder [install|pat|status]
-  把 Qoder CN 的模型接进本实例（社区插件 @yeeeck/dsh-connect-qoder）。
-
-  install  装插件到本 profile，并把宿主包 @deepseek-ai / @earendil-works
-           链接进 profile —— 这一步不做，插件会静默 import 失败，日志没有任何报错。
-  pat      交互式写入 Qoder CN PAT（pt- 开头，不回显），存到 .sa/secrets.env（600）。
-  status   看：插件装没装、宿主链接在不在、PAT 配没配、配置树里有没有挂上。
-
-  环境变量会在 dsadev start/restart 时注入，并由 tmux shim 推进 pane 环境，
-  所以你不需要改 ~/.zshrc。改完 PAT 必须 dsadev restart 才生效。
-  PAT 获取：https://qoder.cn → 设置 → 个人访问令牌 → 创建（pt- 前缀）。
-EOF
-    ;;
-    tmux) cat <<'EOF'
-dsadev tmux [tmux 参数...]
-  连到专用 tmux server。例：
-    dsadev tmux ls
-    dsadev tmux attach -t dsh-superagent
-    dsadev tmux kill-session -t dsh-superagent
-  它等价于 tmux -L dsh-superagent ...，不会列出或影响你自己的 tmux 会话。
-EOF
-    ;;
-    uninstall) cat <<'EOF'
-dsadev uninstall
-  打印彻底卸载步骤：dsadev stop 然后 rm -rf .sa。
-  .sa 里只有运行时、已安装版本和密钥；源码在 .submodule/dsh-superagent-prototype（submodule），
-  删除 .sa 不会丢代码。不会动 ~/.dsh（oh-my-dsh 应用）或 3080/3081。
-EOF
-    ;;
-    help|"") usage ;;
-    *) usage; echo; echo "没有 \"$1\" 的详细帮助；上面是全部命令。" ;;
-  esac
-}
-
 
 # ---------- 入口：运行时 / 开发 ----------
 usage_runtime() {
   cat <<EOF
 dsh-superagent 运行时 —— 隔离 DSH_HOME + 独立端口
 
-  dsactl doctor                    环境体检
-  dsactl install --release <tgz>   安装发布件（解包到 versions/<ver>，file: 装进 profile）
-  dsactl start|stop|restart        启停（专用 tmux socket: ${SA_TMUX_SOCKET}）
-  dsactl status                    健康状态（退出码 0/1/2/3）
-  dsactl logs [-f]                 最新启动日志
-  dsactl open                      打开面板（自动带 token）
-  dsactl env                       打印隔离环境变量
-  dsactl creds                     模型凭据文件说明
-  dsactl versions                  已安装版本与当前模式
-  dsactl upgrade --release <tgz>   升级并保留旧版本
-  dsactl rollback                  回到上一个版本
-  dsactl qoder [install|pat|status]  Qoder CN 模型接入
-  dsactl tmux [..]                 连到专用 tmux server
-  dsactl uninstall                 卸载说明
-  dsactl help [命令]               单个命令的细节
+  dshsactl doctor                    环境体检
+  dshsactl install --release <tgz>   安装发布件（解包到 versions/<ver>，file: 装进 profile）
+  dshsactl start|stop|restart        启停（专用 tmux socket: ${SA_TMUX_SOCKET}）
+  dshsactl status                    健康状态（退出码 0/1/2/3）
+  dshsactl logs [-f]                 最新启动日志
+  dshsactl open                      打开面板（自动带 token）
+  dshsactl env                       打印隔离环境变量
+  dshsactl creds                     模型凭据文件说明
+  dshsactl versions                  已安装版本与当前模式
+  dshsactl upgrade --release <tgz>   升级并保留旧版本
+  dshsactl rollback                  回到上一个版本
+  dshsactl qoder [install|pat|status]  Qoder CN 模型接入
+  dshsactl tmux [..]                 连到专用 tmux server
+  dshsactl uninstall                 卸载说明
+  dshsactl help [命令]               单个命令的细节
 
 运行时根：${SA_STATE}（DSH_SUPERAGENT_HOME 可覆盖）
-开发命令请用 dsadev --help。
+开发命令请用 make help。
 EOF
 }
 
@@ -1267,7 +1056,7 @@ run_runtime() {
     install)
       case "${1:-}" in
         --release|--release=*) cmd_install "$@" ;;
-        *) die "运行时安装：dsactl install --release <tgz|版本号>；开发安装用 dsadev install" ;;
+        *) die "运行时安装：dshsactl install --release <tgz|版本号>；开发安装用 make install" ;;
       esac ;;
     start)     cmd_start ;;
     stop)      cmd_stop ;;
@@ -1283,32 +1072,11 @@ run_runtime() {
     qoder)     cmd_qoder "$@" ;;
     tmux)      cmd_tmux "$@" ;;
     uninstall) cmd_uninstall ;;
-    help)      usage_cmd "${1:-}" ;;
+    help)      usage_runtime ;;
     ""|-h|--help) usage_runtime ;;
     release|link|build|test|lint|sync|setup|tools|cnb-config)
-      die "这是开发命令：dsadev $action" ;;
+      die "这是开发命令：make $action" ;;
     *) usage_runtime; die "未知命令：$action" ;;
-  esac
-}
-
-run_dev() {
-  local action="${1:-}"
-  [ "$#" -gt 0 ] && shift
-  case "$action" in
-    release)   cmd_release ;;
-    link)      cmd_link ;;
-    build)     cmd_build ;;
-    test)      cmd_test ;;
-    lint)      cmd_lint ;;
-    sync)      cmd_sync ;;
-    setup)     cmd_setup ;;
-    tools)     cmd_tools "${1:-check}" ;;
-    cnb-config) cmd_cnb_config ;;
-    qoder)     cmd_qoder "$@" ;;
-    install)   cmd_install "$@" ;;
-    help)      usage_cmd "${1:-}" ;;
-    ""|-h|--help) usage ;;
-    *) run_runtime "$action" "$@" ;;
   esac
 }
 

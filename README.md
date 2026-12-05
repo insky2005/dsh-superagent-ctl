@@ -7,18 +7,18 @@ bundle 源码是独立的 git 仓库，以 submodule 形式挂在 `.submodule/ds
 
 | 命令 | 面向 | 运行时根 |
 |---|---|---|
-| `bin/dsactl` | 使用者：安装、启动、升级、排障 | `~/.dsh-superagent`（`DSH_SUPERAGENT_HOME` 可覆盖） |
-| `bin/dsadev` | 开发者：构建、发布、链接源码、同步上游 | `<repo>/.sa` |
+| `bin/dshsactl` | 使用者：安装、启动、升级、排障 | `~/.local/share/dsh-superagent`（`DSH_SUPERAGENT_HOME` 可覆盖） |
+| `make <target>` | 开发者：构建、发布、链接源码、同步上游 | `<repo>/.sa` |
 
-两者共享 `lib/superagent.sh`。`dsactl` 不暴露开发命令，避免使用者误操作源码；
-`dsadev` 的运行时命令会直接透传，开发时仍然用同一套 start/stop/status。
+两者共享 `lib/superagent.sh`。`dshsactl` 不暴露开发命令，避免使用者误操作源码；
+Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 
 ## 布局
 
 ```
 .
-├── bin/dsactl                 # 运行时命令
-├── bin/dsadev                 # 开发命令
+├── bin/dshsactl               # 运行时命令
+├── Makefile                   # 开发命令
 ├── lib/superagent.sh          # 公共实现
 ├── docs/                      # 文档索引见 docs/README.md
 ├── tools/                     # cnb-api / gh-agent 包装
@@ -27,7 +27,7 @@ bundle 源码是独立的 git 仓库，以 submodule 形式挂在 `.submodule/ds
 ```
 
 - **源码**：`.submodule/dsh-superagent-prototype`，有自己的分支、远端和 tag。
-- **运行时**：`dsactl` 默认用 `~/.dsh-superagent`，`dsadev` 用仓库内 `.sa`。
+- **运行时**：`dshsactl` 默认用 `~/.local/share/dsh-superagent`，`make` 用仓库内 `.sa`。
   两边都有 `dsh-home/`、`versions/`、`releases/`、`artifacts/`、`toolchain/`。
 
 ## 快速开始（使用者）
@@ -36,43 +36,43 @@ bundle 源码是独立的 git 仓库，以 submodule 形式挂在 `.submodule/ds
 git clone --recurse-submodules <本仓库>
 cd dsh-superagent
 
-./bin/dsactl doctor
-./bin/dsactl install --release <tgz|版本号>   # 发布件由维护者构建
-./bin/dsactl start
-./bin/dsactl status
-./bin/dsactl open
+./bin/dshsactl doctor
+./bin/dshsactl install --release <tgz|版本号>   # 发布件由维护者构建
+./bin/dshsactl start
+./bin/dshsactl status
+./bin/dshsactl open
 ```
 
-运行时根默认 `~/.dsh-superagent`，换位置：
+运行时根默认 `~/.local/share/dsh-superagent`，换位置：
 
 ```sh
-DSH_SUPERAGENT_HOME=/opt/dsh-superagent ./bin/dsactl install --release <tgz>
+DSH_SUPERAGENT_HOME=/opt/dsh-superagent ./bin/dshsactl install --release <tgz>
 ```
 
 ## 快速开始（开发者）
 
 ```sh
-./bin/dsadev doctor
-./bin/dsadev install        # 默认开发模式：link .submodule/... 源码
-./bin/dsadev start
-./bin/dsadev status
-./bin/dsadev lint
+make doctor
+make install        # 默认开发模式：link .submodule/... 源码
+make start
+make status
+make lint
 ```
 
-`dsadev` 默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh-superagent`。
+Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.local/share/dsh-superagent`。
 
 ## 安装 / 升级
 
-`.sa/versions/<ver>/`（或 `~/.dsh-superagent/versions/<ver>/`）存放版本化安装，
+`.sa/versions/<ver>/`（或 `~/.local/share/dsh-superagent/versions/<ver>/`）存放版本化安装，
 `current` 指向当前版本：
 
 ```sh
-./bin/dsadev release                    # 测试 + 构建 + 打包到 .sa/releases/
-./bin/dsactl install --release <tgz>    # 安装指定版本（不需要源码）
-./bin/dsactl upgrade --release <tgz>    # 升级并保留旧版本，可回滚
-./bin/dsactl rollback                   # 回到上一个版本
-./bin/dsactl versions                   # 已安装版本与当前模式
-./bin/dsadev link                       # 开发模式：切回 link 当前源码
+make release                    # 测试 + 构建 + 打包到 .sa/releases/
+./bin/dshsactl install --release <tgz>    # 安装指定版本（不需要源码）
+./bin/dshsactl upgrade --release <tgz>    # 升级并保留旧版本，可回滚
+./bin/dshsactl rollback                   # 回到上一个版本
+./bin/dshsactl versions                   # 已安装版本与当前模式
+make link                       # 开发模式：切回 link 当前源码
 ```
 
 升级只替换 bundle，`dsh-home/` 里的数据库和状态不动。数据库迁移不可逆，
