@@ -313,6 +313,7 @@ cmd_sync() {
 
 cmd_init_dev() {
   install_checks
+  choose_sources
   load_env
   log "面板端口 ${SA_PORT_RESOLVED}（开发实例）"
   ensure_toolchain

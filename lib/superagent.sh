@@ -21,6 +21,7 @@ SA_PROFILE="${SA_PROFILE:-superagent}"
 SA_DSH_VERSION="${SA_DSH_VERSION:-0.2.1-rc.3}"
 SA_NPM_REGISTRY="${DSH_SUPERAGENT_NPM_REGISTRY:-https://registry.npmmirror.com/}"
 SA_CTL_VERSION="${DSH_SUPERAGENT_CTL_VERSION:-0.1.0}"
+SA_SOURCES="${SA_SOURCES:-github,dingtalk,cnb}"
 SA_REPO_URL="${SA_REPO_URL:-https://github.com/deepseek-ai/dsh-superagent-prototype.git}"
 SA_TMUX_SOCKET="${SA_TMUX_SOCKET:-dsh-superagent}"    # 专用 tmux server，隔离于你的其他会话
 SA_PORT_FILE="$SA_STATE/port"
@@ -199,28 +200,106 @@ ensure_profile() {
   printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$dir/.npmrc"
 }
 
+source_enabled() {
+  case ",$SA_SOURCES," in
+    *",$1,"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+choose_sources() {
+  local default="$SA_SOURCES" answer sources="" n add
+  if [ ! -t 0 ]; then
+    return 0
+  fi
+  echo "选择要启用的来源："
+  echo "  1) GitHub（必需，固定启用）"
+  echo "  2) 钉钉"
+  echo "  3) CNB"
+  echo "  4) 飞书"
+  printf "输入编号，空格或逗号分隔，直接回车用默认 [%s]：" "$default"
+  read -r answer
+  [ -n "$answer" ] || answer="$default"
+  answer="$(printf '%s' "$answer" | tr ',' ' ')"
+  for n in $answer; do
+    case "$n" in
+      1|github) add=github ;;
+      2|dingtalk) add=dingtalk ;;
+      3|cnb) add=cnb ;;
+      4|feishu) add=feishu ;;
+      *) warn "忽略无效选项 $n"; continue ;;
+    esac
+    case ",$sources," in
+      *",$add,"*) ;;
+      *) sources="$sources,$add" ;;
+    esac
+  done
+  sources="$(printf '%s' "$sources" | sed 's/^,//')"
+  case ",$sources," in
+    *",github,"*) ;;
+    *)
+      warn "GitHub 目前是启动必需，已自动保留"
+      if [ -z "$sources" ]; then sources=github; else sources="github,$sources"; fi
+      ;;
+  esac
+  [ -n "$sources" ] || sources=github,dingtalk,cnb
+  SA_SOURCES="$sources"
+  echo "启用来源：$SA_SOURCES"
+}
+
+update_source_block() {
+  local file="$1" id="$2" disabled="$3"
+  python3 - "$file" "$id" "$disabled" <<'PY'
+import sys
+path, sid, disabled = sys.argv[1], sys.argv[2], sys.argv[3]
+lines = open(path).read().splitlines()
+out = []
+i = 0
+found = False
+while i < len(lines):
+    line = lines[i]
+    if line.strip() == "- id: " + sid:
+        found = True
+        out.append(line)
+        i += 1
+        block = []
+        while i < len(lines) and not lines[i].startswith("- id:"):
+            block.append(lines[i])
+            i += 1
+        block = [b for b in block if not b.strip().startswith("disabled:")]
+        block.insert(0, "  disabled: " + disabled)
+        out.extend(block)
+    else:
+        out.append(line)
+        i += 1
+if not found:
+    out.extend(["", "- id: " + sid, "  disabled: " + disabled])
+open(path, "w").write(chr(10).join(out).rstrip() + chr(10))
+PY
+}
+
 write_patch() {
   local dir="$SA_HOME/profiles/$SA_PROFILE"
   local file="$dir/cordis.patch.yml"
   local state_dir="${SA_STATE_DIR:-$SA_HOME/state/$SA_PROFILE}"
   mkdir -p "$SA_STATE" "$state_dir" "$dir"
 
-  local web_block sa_block cnb_block changed=0
+  local web_block sa_block changed=0 before=""
+  if [ -f "$file" ]; then before="$(cksum "$file")"; fi
   web_block=$'- id: webserver\n  config:\n    host: 127.0.0.1\n    port: '"$SA_PORT_RESOLVED"
   sa_block=$'- id: dsh-superagent\n  config:\n    stateDir: '"$state_dir"
-  cnb_block=$'- id: dsh-superagent-cnb\n  disabled: false'
 
   if [ ! -f "$file" ] || [ "${SA_FORCE_PATCH:-0}" = "1" ]; then
-    printf '# 由 dshsactl 生成：面板端口 + stateDir + CNB Source。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n%s\n' \
-      "$web_block" "$sa_block" "$cnb_block" > "$file"
+    printf '# 由 dshsactl 生成：面板端口 + stateDir。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
+      "$web_block" "$sa_block" > "$file"
     changed=1
   else
     # 空模板（只剩注释和 []）直接覆盖，否则只补缺失的条目，保留你手改的内容
     local meaningful
     meaningful="$(grep -vE '^[[:space:]]*(#.*)?$' "$file" | tr -d '[:space:]')"
     if [ -z "$meaningful" ] || [ "$meaningful" = "[]" ]; then
-      printf '# 由 dshsactl 生成：面板端口 + stateDir + CNB Source。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n%s\n' \
-        "$web_block" "$sa_block" "$cnb_block" > "$file"
+      printf '# 由 dshsactl 生成：面板端口 + stateDir。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
+        "$web_block" "$sa_block" > "$file"
       changed=1
     else
       local add=''
@@ -229,13 +308,16 @@ write_patch() {
         if [ -n "$add" ]; then add="$add
 $sa_block"; else add="$sa_block"; fi
       fi
-      if ! grep -qE '^[[:space:]]*- id: dsh-superagent-cnb' "$file"; then
-        if [ -n "$add" ]; then add="$add
-$cnb_block"; else add="$cnb_block"; fi
-      fi
       if [ -n "$add" ]; then printf '\n%s\n' "$add" >> "$file"; changed=1; fi
     fi
   fi
+
+  local src disabled
+  for src in github dingtalk cnb feishu; do
+    if source_enabled "$src"; then disabled=false; else disabled=true; fi
+    update_source_block "$file" "dsh-superagent-$src" "$disabled"
+  done
+  if [ "$before" != "$(cksum "$file")" ]; then changed=1; fi
 
   local p; p="$(sed -n 's/^ *port: *\([0-9][0-9]*\)$/\1/p' "$file" | head -1)"
   [ -n "$p" ] && SA_PORT_RESOLVED="$p"
@@ -431,6 +513,7 @@ cmd_init() {
     esac
   done
   install_checks
+  choose_sources
   log "初始化 dshsactl（管理 dsh-superagent 运行时）"
   log "数据目录：${SA_STATE}"
   load_env
@@ -448,6 +531,7 @@ cmd_init() {
   log "初始化完成"
   echo "  运行时 dsh-superagent ${ver:-?} 已安装"
   echo "  数据目录：${SA_STATE}"
+  echo "  启用来源：${SA_SOURCES}"
   echo "  面板：http://127.0.0.1:${SA_PORT_RESOLVED}"
   echo
   echo "  下一步：$SA_CLI start"
@@ -702,7 +786,7 @@ usage_runtime() {
   cat <<EOF
 dsh-superagent 运行时
 
-  $SA_CLI init                 初始化或重装（自动下载最新版）
+  $SA_CLI init                 初始化或重装（可选择来源，自动下载最新版）
   $SA_CLI start                启动
   $SA_CLI stop                 停止
   $SA_CLI restart              重启

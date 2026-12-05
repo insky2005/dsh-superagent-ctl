@@ -123,9 +123,12 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh
 `.sa/versions/<ver>/`（或 `~/.dshsa/versions/<ver>/`）存放版本化安装，
 `current` 指向当前版本：
 
+首次 `dshsactl init` 会询问启用哪些来源：GitHub（当前启动必需）、钉钉、CNB、飞书；
+非交互环境默认 `github,dingtalk,cnb`。
+
 ```sh
 make release                              # 测试 + 构建 + 打包到 .sa/releases/
-./bin/dshsactl init                    # 默认拉取 GitHub Releases 里的最新版
+./bin/dshsactl init                    # 交互选择来源，默认拉取 GitHub Releases 里的最新版
 ./bin/dshsactl init --release <url|tgz|版本>   # 指定版本/离线
 ./bin/dshsactl upgrade                    # 默认升级到最新，保留旧版本
 ./bin/dshsactl rollback                   # 回到上一个版本
