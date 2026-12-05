@@ -4,19 +4,19 @@
 
 ## 上游设计文档（源码 submodule 内）
 
-这些文档随 bundle 一起演进，路径在 `src/dsh-superagent-prototype/docs/`：
+这些文档随 bundle 一起演进，路径在 `.submodule/dsh-superagent-prototype/docs/`：
 
 | 文档 | 内容 |
 |---|---|
-| [000 哲学](../src/dsh-superagent-prototype/docs/000-philosophy.md) | 产品定位与设计原则 |
-| [001 领域模型](../src/dsh-superagent-prototype/docs/001-domain.md) | Thread / Ticket / Session |
-| [002 授权](../src/dsh-superagent-prototype/docs/002-authorization.md) | Policy 与准入 |
-| [003 执行](../src/dsh-superagent-prototype/docs/003-execution.md) | Executor 与工作目录 |
-| [004 提示词](../src/dsh-superagent-prototype/docs/004-prompts.md) | 角色 prompt 的组织 |
-| [005 面板](../src/dsh-superagent-prototype/docs/005-panel.md) | Web 面板结构 |
-| [006 部署](../src/dsh-superagent-prototype/docs/006-deployment.md) | 安装、配置、升级、排障 |
-| [007 架构](../src/dsh-superagent-prototype/docs/007-architecture.md) | 模块与数据流 |
-| [008 Cookbook](../src/dsh-superagent-prototype/docs/008-cookbook.md) | 常见改法与配方 |
+| [000 哲学](../.submodule/dsh-superagent-prototype/docs/000-philosophy.md) | 产品定位与设计原则 |
+| [001 领域模型](../.submodule/dsh-superagent-prototype/docs/001-domain.md) | Thread / Ticket / Session |
+| [002 授权](../.submodule/dsh-superagent-prototype/docs/002-authorization.md) | Policy 与准入 |
+| [003 执行](../.submodule/dsh-superagent-prototype/docs/003-execution.md) | Executor 与工作目录 |
+| [004 提示词](../.submodule/dsh-superagent-prototype/docs/004-prompts.md) | 角色 prompt 的组织 |
+| [005 面板](../.submodule/dsh-superagent-prototype/docs/005-panel.md) | Web 面板结构 |
+| [006 部署](../.submodule/dsh-superagent-prototype/docs/006-deployment.md) | 安装、配置、升级、排障 |
+| [007 架构](../.submodule/dsh-superagent-prototype/docs/007-architecture.md) | 模块与数据流 |
+| [008 Cookbook](../.submodule/dsh-superagent-prototype/docs/008-cookbook.md) | 常见改法与配方 |
 
 ## 使用指南（`guides/`）
 
