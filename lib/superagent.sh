@@ -20,6 +20,7 @@ SA_DSH_SCOPE="$SA_DSH_DIR/node_modules/@deepseek-ai"     # 宿主包唯一来源
 SA_PROFILE="${SA_PROFILE:-superagent}"
 SA_DSH_VERSION="${SA_DSH_VERSION:-0.2.1-rc.3}"
 SA_NPM_REGISTRY="${DSH_SUPERAGENT_NPM_REGISTRY:-https://registry.npmmirror.com/}"
+SA_CTL_VERSION="${DSH_SUPERAGENT_CTL_VERSION:-0.1.0}"
 SA_REPO_URL="${SA_REPO_URL:-https://github.com/deepseek-ai/dsh-superagent-prototype.git}"
 SA_TMUX_SOCKET="${SA_TMUX_SOCKET:-dsh-superagent}"    # 专用 tmux server，隔离于你的其他会话
 SA_PORT_FILE="$SA_STATE/port"
@@ -187,9 +188,9 @@ ensure_toolchain() {
 ensure_profile() {
   local dir="$SA_HOME/profiles/$SA_PROFILE"
   if [ -d "$dir" ]; then
-    log "profile 已存在：${dir}（跳过重建）"
+    log "实例配置已存在，保留不动"
   else
-    log "从内置 web 模板创建 profile：$SA_PROFILE"
+    log "创建实例配置"
     mkdir -p "$SA_HOME"
     "$(dsh_bin)" --profile "$SA_PROFILE" --from-default-profile web --dump-config >/dev/null
     [ -d "$dir" ] || die "profile 创建失败：$dir"
@@ -235,9 +236,9 @@ $sa_block"; else add="$sa_block"; fi
   [ -n "$p" ] && SA_PORT_RESOLVED="$p"
   echo "$SA_PORT_RESOLVED" > "$SA_PORT_FILE"
   if [ "$changed" = 1 ]; then
-    log "机器配置已写入：${file}（端口 ${SA_PORT_RESOLVED}，stateDir ${state_dir}）"
+    log "实例配置已保存（端口 ${SA_PORT_RESOLVED}）"
   else
-    log "机器配置已完整，保持不动：${file}（端口 ${SA_PORT_RESOLVED}）"
+    log "实例配置未变化（端口 ${SA_PORT_RESOLVED}）"
   fi
 }
 
@@ -296,9 +297,9 @@ install_release_ref() {
     [ -f "$staging/package/lib/index.js" ] || { rm -rf "$staging"; die "发布包缺 lib/index.js：$tgz"; }
     [ -f "$staging/package/scripts/dsh-superagent" ] || { rm -rf "$staging"; die "发布包缺 scripts/dsh-superagent（package.json 的 files 要包含 scripts）"; }
     mv "$staging" "$SA_VERSIONS/$ver"
-    log "已解包：$SA_VERSIONS/$ver"
+    log "准备 dsh-superagent ${ver}"
   else
-    log "版本已存在，复用：$SA_VERSIONS/$ver"
+    log "dsh-superagent ${ver} 已存在，复用"
   fi
 
   # 统一存成规范文件名，rollback 才能按版本找回发布件
@@ -307,9 +308,8 @@ install_release_ref() {
   if [ -n "$tmp" ]; then rm -f "$tmp"; fi
   tgz="$canonical"
 
-  ensure_profile
   printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
-  log "安装到 profile：${ver}（file: 方式，peer 依赖由 profile 提供）"
+  log "安装 dsh-superagent ${ver}"
   "$(dsh_bin)" plugin --profile "$SA_PROFILE" add "file:$tgz" >/dev/null
   verify_bundle "$ver"
 
@@ -396,9 +396,9 @@ cmd_doctor() {
   if [ "$p" != "-" ]; then
     if port_free "$p"; then row "面板端口" "$p" "可用"; else row "面板端口" "$p" "占用"; rc=1; fi
   fi
-  row "隔离 DSH_HOME" "$SA_HOME" "$([ -d "$SA_HOME" ] && echo 已初始化 || echo 未初始化)"
+  row "数据目录" "$SA_HOME" "$([ -d "$SA_HOME" ] && echo 已初始化 || echo 未初始化)"
   echo
-  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || warn "还没装：dshsactl init --release"
+  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || warn "还没初始化：dshsactl init"
   exit "$rc"
 }
 
@@ -426,73 +426,102 @@ cmd_init() {
     esac
   done
   install_checks
-  log "状态目录：$SA_STATE"
+  log "数据目录：${SA_STATE}"
   load_env
-  log "面板端口 ${SA_PORT_RESOLVED}（与 3080/3081 分离）"
+  log "面板端口：${SA_PORT_RESOLVED}"
   ensure_toolchain
   ensure_profile
   install_release_ref "$release"
   write_patch
   ensure_tmux_shim
-  log "模型凭据：不复制任何外部文件；启动后在面板 Models 页填，或 export DEEPSEEK_API_KEY"
+  log "首次在面板填写模型凭据即可；不会复制其他实例的凭据"
 
+  local ver
+  ver="$(current_version)"
   echo
-  log "安装完成"
-  echo "    模式：发布（版本见 $SA_CLI versions；升级用 $SA_CLI upgrade）"
-  echo "    $SA_CLI start      启动（专用 tmux socket: ${SA_TMUX_SOCKET}）"
-  echo "    $SA_CLI status     健康状态（0 正常 / 1 没跑 / 2 部件报错 / 3 等配置）"
-  echo "    $SA_CLI open       面板 http://127.0.0.1:$SA_PORT_RESOLVED"
+  log "初始化完成"
+  echo "  dsh-superagent ${ver:-?} 已安装"
+  echo "  数据目录：${SA_STATE}"
+  echo "  面板：http://127.0.0.1:${SA_PORT_RESOLVED}"
   echo
-  echo "  首次启动后，在面板里补两件事："
-  echo "    1) Settings：确认模型 provider 可用"
-  echo "    2) Sources：GitHub 仓库 owner/name + agent CLI；Policy：允许的 GitHub 登录名"
+  echo "  下一步：$SA_CLI start"
+  echo "  启动后打开面板，完成模型和 GitHub 仓库配置。"
+}
+
+cmd_version() {
+  local bundle="未安装"
+  if [ -d "$SA_CURRENT/package" ]; then
+    bundle="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$SA_CURRENT/package/package.json" | head -1)"
+  fi
+  echo "dshsactl ${SA_CTL_VERSION}"
+  echo "dsh-superagent ${bundle}"
 }
 
 cmd_start() {
   load_env
   dsh_bin >/dev/null 2>&1 || die "dsh 未安装，先 $SA_CLI init"
-  [ -f "$SA_BUNDLE/scripts/dsh-superagent" ] || die "bundle 未安装，先 $SA_CLI init"
+  [ -f "$SA_BUNDLE/scripts/dsh-superagent" ] || die "还没初始化，先 $SA_CLI init"
   ensure_tmux_shim
-  log "启动中…（端口 ${SA_PORT_RESOLVED}，tmux socket ${SA_TMUX_SOCKET}）"
+  log "启动中…"
   local rc=0 out
   out="$(python3 "$SA_BUNDLE/scripts/dsh-superagent" start --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL" 2>&1)" || rc=$?
-  if [ -n "$out" ]; then printf '%s\n' "$out"; fi
-
+  local tok url
+  tok="$(extract_token)"
+  if [ -n "$tok" ]; then url="$DSH_SUPERAGENT_URL/?token=$tok"; else url="$DSH_SUPERAGENT_URL"; fi
   case "$rc" in
-    0|2|3)
-      local tok url
-      tok="$(extract_token)"
-      if [ -n "$tok" ]; then url="$DSH_SUPERAGENT_URL/?token=$tok"; else url="$DSH_SUPERAGENT_URL"; fi
-      log "服务在后台运行（tmux socket ${SA_TMUX_SOCKET}），刚才那条命令不是前台进程"
-      log "面板地址：$url"
-      echo "   $SA_CLI open 用浏览器打开   $SA_CLI status 看健康   $SA_CLI logs -f 跟日志"
-      if [ "$rc" -eq 3 ]; then
-        warn "它还在等配置（上面 setup 那条）——去面板补完会自动转 ready"
-      fi
-      ;;
-    *)
-      warn "启动失败（退出码 ${rc}），下面是最新日志尾部："
-      show_last_log 20
-      echo
-      echo "   排查：$SA_CLI doctor | $SA_CLI tmux ls | lsof -nP -iTCP:$SA_PORT_RESOLVED -sTCP:LISTEN"
-      ;;
+    0) log "dsh-superagent 已启动"; echo "  面板：$url"; echo "  状态：$SA_CLI status" ;;
+    3) log "dsh-superagent 已启动，等待配置"; echo "  面板：$url"; echo "  打开面板完成模型和 GitHub 配置后会自动就绪" ;;
+    2) log "dsh-superagent 已启动，但有组件报错"; echo "  详情：$SA_CLI status" ;;
+    *) warn "启动失败（退出码 ${rc}）"; show_last_log 20; echo "  排查：$SA_CLI doctor" ;;
   esac
   return "$rc"
 }
 
-cmd_stop()    { load_env; python3 "$SA_BUNDLE/scripts/dsh-superagent" stop    --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL"; }
-cmd_restart() { load_env; python3 "$SA_BUNDLE/scripts/dsh-superagent" restart --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL"; }
+cmd_stop() {
+  load_env
+  [ -f "$SA_BUNDLE/scripts/dsh-superagent" ] || die "还没初始化"
+  local rc=0 out
+  out="$(python3 "$SA_BUNDLE/scripts/dsh-superagent" stop --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL" 2>&1)" || rc=$?
+  if [ "$rc" -eq 0 ]; then log "已停止"; else warn "停止失败"; printf "%s\n" "$out"; fi
+  return "$rc"
+}
+
+cmd_restart() {
+  cmd_stop >/dev/null 2>&1 || true
+  cmd_start
+}
 
 cmd_status() {
   load_env
-  local rc=0
-  python3 "$SA_BUNDLE/scripts/dsh-superagent" status --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL" || rc=$?
+  [ -f "$SA_BUNDLE/scripts/dsh-superagent" ] || die "还没初始化：$SA_CLI init"
+  local rc=0 out detail
+  out="$(python3 "$SA_BUNDLE/scripts/dsh-superagent" status --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL" 2>&1)" || rc=$?
+  if [ "${1:-}" = "--json" ]; then
+    printf "%s\n" "$out"
+    return "$rc"
+  fi
+  detail="$(printf "%s" "$out" | python3 -c 'import json,sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    raise SystemExit(0)
+parts = []
+s = d.get("setup") or {}
+e = d.get("errors") or {}
+if s.get("detail"):
+    parts.append(s["detail"])
+parts += [f"{k}: {v}" for k, v in e.items()]
+print("；".join(parts))' 2>/dev/null || true)"
   case "$rc" in
-    0) ;;
-    1) echo "   → 没在跑 / 重复 / 无响应：$SA_CLI start" ;;
-    2) echo "   → 部件报错（见上面 errors），重启修不了" ;;
-    3) echo "   → 等配置（见上面 setup）" ;;
+    0) log "dsh-superagent 正常运行" ;;
+    1) log "dsh-superagent 未运行" ;;
+    2) log "dsh-superagent 运行中，但有组件报错" ;;
+    3) log "dsh-superagent 已启动，等待配置" ;;
+    *) warn "无法读取状态（退出码 ${rc}）" ;;
   esac
+  [ -n "$detail" ] && echo "  $detail"
+  echo "  面板：$DSH_SUPERAGENT_URL"
+  [ "$rc" -eq 1 ] && echo "  启动：$SA_CLI start"
   return "$rc"
 }
 
@@ -665,25 +694,23 @@ cmd_uninstall() {
 # bundle 自带的 @deepseek-ai 副本必须与运行时同版本，否则同一个 Symbol 服务在两边不是同一份
 usage_runtime() {
   cat <<EOF
-dsh-superagent 运行时 —— 隔离 DSH_HOME + 独立端口
+dsh-superagent 运行时
 
-  dshsactl doctor                    环境体检
-  dshsactl init [--release <url|tgz|版本>]  安装/重装（默认拉取最新发布件）
-  dshsactl start|stop|restart        启停（专用 tmux socket: ${SA_TMUX_SOCKET}）
-  dshsactl status                    健康状态（退出码 0/1/2/3）
-  dshsactl logs [-f]                 最新启动日志
-  dshsactl open                      打开面板（自动带 token）
-  dshsactl env                       打印隔离环境变量
-  dshsactl creds                     模型凭据文件说明
-  dshsactl versions                  已安装版本与当前模式
-  dshsactl upgrade [--release <url|tgz|版本>]  升级并保留旧版本（默认最新）
-  dshsactl rollback                  回到上一个版本
-  dshsactl tmux [..]                 连到专用 tmux server
-  dshsactl uninstall [--yes] [--all]  卸载（--all 连 CLI 一起删）
-  dshsactl help [命令]               单个命令的细节
+  $SA_CLI init                 初始化或重装（自动下载最新版）
+  $SA_CLI start                启动
+  $SA_CLI stop                 停止
+  $SA_CLI restart              重启
+  $SA_CLI status               查看运行状态（--json 输出原始状态）
+  $SA_CLI logs [-f]            查看日志
+  $SA_CLI open                 打开管理面板
+  $SA_CLI upgrade              升级到最新版
+  $SA_CLI uninstall            卸载（--all 连 CLI 一起删）
+  $SA_CLI doctor               检查环境
+  $SA_CLI version              查看版本
+  $SA_CLI help                 显示本帮助
 
-运行时根：${SA_STATE}（DSH_SUPERAGENT_HOME 可覆盖）
-开发命令请用 make help。
+高级命令：env、creds、versions、rollback、tmux
+数据目录：${SA_STATE}（DSH_SUPERAGENT_HOME 可覆盖）
 EOF
 }
 
@@ -699,7 +726,8 @@ run_runtime() {
     start)     cmd_start ;;
     stop)      cmd_stop ;;
     restart)   cmd_restart ;;
-    status)    cmd_status ;;
+    status)    cmd_status "$@" ;;
+    version)   cmd_version ;;
     logs)      cmd_logs "${1:-}" ;;
     open)      cmd_open ;;
     env)       cmd_env ;;
