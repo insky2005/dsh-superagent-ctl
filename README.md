@@ -29,7 +29,7 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ├── lib/dev.sh                 # 开发命令实现（不进 dist）
 ├── scripts/build-cli.sh       # 生成单文件 dshsactl
 ├── install.sh                 # 远程安装器（curl | bash）
-├── releases/                  # 预构建 CLI + bundle tgz（远程安装源）
+├── .github/workflows/release.yml  # tag 触发：构建并上传 Releases
 ├── dist/dshsactl              # make cli 产物，安装用
 ├── docs/                      # 文档索引见 docs/README.md
 ├── tools/                     # cnb-api / gh-agent 包装
@@ -44,24 +44,25 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ## 远程安装（使用者）
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/v0.1.3/install.sh | bash
+curl -fsSL https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash
 ```
 
 > `raw.githubusercontent.com` 偶尔较慢；`install.sh` 支持 `DSH_SUPERAGENT_BASE` / `DSH_SUPERAGENT_FALLBACK_BASE` 指向镜像。
 
-安装器默认下载 **预构建的** `releases/dshsactl`，不下载源码、不需要 Node/pnpm；
+安装器默认从 **GitHub Releases** 下载预构建的 `dshsactl`，不下载源码、不需要 Node/pnpm；
 只有 `--source`/`--archive` 或预构建下载失败时才回退源码归档并现场拼装。
+发布件不由 git 保存，而是 `release.yml` 在打 tag 时构建并上传到 GitHub Releases。
 
 可选：同时安装发布件：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/v0.1.3/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
+curl -fsSL https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
 ```
 
 装完 CLI 后：
 
 ```sh
-dshsactl install          # 默认拉取 releases/ 里的最新发布件
+dshsactl install          # 默认拉取 GitHub Releases 里的最新发布件
 dshsactl start
 ```
 
@@ -124,7 +125,7 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh
 
 ```sh
 make release                              # 测试 + 构建 + 打包到 .sa/releases/
-./bin/dshsactl install                    # 默认拉取 releases/ 里的最新版
+./bin/dshsactl install                    # 默认拉取 GitHub Releases 里的最新版
 ./bin/dshsactl install --release <url|tgz|版本>   # 指定版本/离线
 ./bin/dshsactl upgrade                    # 默认升级到最新，保留旧版本
 ./bin/dshsactl rollback                   # 回到上一个版本

@@ -1,0 +1,53 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.7.0'
+
+      - name: Build runtime CLI
+        run: make cli
+
+      - name: Build and test bundle
+        run: make release
+
+      - name: Collect release assets
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tgz="$(ls -t .sa/releases/dsh-superagent-*.tgz | head -1)"
+          cp "$tgz" dist/dsh-superagent-latest.tgz
+          cp "$tgz" "dist/$(basename "$tgz")"
+          cp install.sh dist/install.sh
+          ls -lh dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/dshsactl \
+            dist/dsh-superagent-latest.tgz \
+            dist/dsh-superagent-*.tgz \
+            dist/install.sh \
+            --title "$GITHUB_REF_NAME" \
+            --notes "dsh-superagent-ctl $GITHUB_REF_NAME"
