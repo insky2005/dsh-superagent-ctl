@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # dsh-superagent 远程安装器：只安装运行时 CLI，不需要 clone 仓库。
 #
-#   curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@main/install.sh | bash
+#   curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@latest/install.sh | bash
 #   （GitHub 直连：https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh）
 #
 # 可选：
@@ -60,7 +60,7 @@ have tar  || die "缺 tar"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-BASE="${DSH_SUPERAGENT_BASE:-https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@main}"
+BASE="${DSH_SUPERAGENT_BASE:-https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@latest}"
 RAW_BASE="${DSH_SUPERAGENT_RAW_BASE:-https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main}"
 out=""
 
