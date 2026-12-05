@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+/**
+ * cnb-api: the CLI contract dsh-superagent's CNB source expects, backed by the official @cnbcool/cnb-cli.
+ *
+ * Usage: cnb-api METHOD PATH [JSON_BODY]   e.g. cnb-api GET /group/repo/-/issues?state=open
+ *
+ * The source only ever asks for a handful of endpoints, so this maps each one onto a generated CLI tool and prints
+ * the response payload as JSON. Auth comes from CNB_TOKEN, falling back to the token file the old wrapper used.
+ */
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+
+/**
+ * The official CLI, in order: CNB_CLI_BIN; a copy installed beside the operator (so this script can live in
+ * ~/.local/bin and know nothing about the repository); the repository it came from; finally PATH.
+ */
+function cnbBin() {
+  if (process.env.CNB_CLI_BIN) return process.env.CNB_CLI_BIN
+  const home = homedir()
+  const direct = [join(home, '.local', 'lib', 'cnb-cli', 'node_modules', '.bin', 'cnb'),
+    join(home, '.local', 'bin', 'cnb')]
+  for (const candidate of direct) if (existsSync(candidate)) return candidate
+  // Installed under .sa/bin beside the instance: walk up until a .sa directory appears.
+  for (let dir = here; dir !== dirname(dir); dir = dirname(dir)) {
+    for (const relative of [['.sa', 'toolchain', 'cnb-cli'], ['.sa', 'cnb-cli'], ['.sa', 'toolchain']]) {
+      const candidate = join(dir, ...relative, 'node_modules', '.bin', 'cnb')
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return 'cnb'
+}
+
+/** CNB_TOKEN wins; otherwise the PAT file the operator configured. */
+function token() {
+  if (process.env.CNB_TOKEN) return process.env.CNB_TOKEN
+  const file = process.env.CNB_TOKEN_FILE ?? join(homedir(), '.config', 'cnb-agent', 'token')
+  try { return readFileSync(file, 'utf8').trim() } catch { return '' }
+}
+
+/** Runs one generated tool and returns its response payload. */
+function call(argv) {
+  const env = { ...process.env }
+  const value = token()
+  if (value) env.CNB_TOKEN = value
+  let output
+  try {
+    output = execFileSync(cnbBin(), argv, { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 })
+  } catch (error) {
+    const text = String(error?.stdout ?? '') + String(error?.stderr ?? '')
+    throw new Error(text.trim() || String(error))
+  }
+  let parsed
+  try { parsed = JSON.parse(output) } catch { throw new Error('cnb-api: the CLI did not answer JSON: ' + output.slice(0, 200)) }
+  // -v wraps every answer as { status, header, data }; the source wants the payload alone.
+  return parsed && typeof parsed === 'object' && 'data' in parsed ? parsed.data : parsed
+}
+
+const [method = '', rawPath = '', body] = process.argv.slice(2)
+if (!method || !rawPath) {
+  console.error('usage: cnb-api METHOD PATH [JSON_BODY]')
+  process.exit(2)
+}
+const upper = method.toUpperCase()
+const url = new URL('https://cnb.invalid' + rawPath)
+const parts = url.pathname.split('/').filter(Boolean)   // [repo..., '-', ...rest]
+const dash = parts.indexOf('-')
+if (dash < 1) throw new Error('cnb-api: the path must look like /<repo>/-/<resource>')
+const repo = parts.slice(0, dash).join('/')
+const rest = parts.slice(dash + 1)
+const query = (name) => url.searchParams.get(name) ?? undefined
+const flag = (name, value) => value === undefined ? [] : ['--' + name, String(value)]
+const page = () => [...flag('page', query('page') ?? '1'), ...flag('page-size', query('page_size') ?? '100')]
+
+let payload
+if (rest[0] === 'issues' && rest.length === 1 && upper === 'GET') {
+  payload = call(['issues', 'list-issues', '--repo', repo, '-v', ...flag('state', query('state')),
+    ...flag('order-by', query('order_by')), ...flag('updated-time-begin', query('updated_time_begin')),
+    ...flag('page', query('page') ?? '1'), ...flag('page-size', query('page_size'))])
+} else if (rest[0] === 'issues' && rest.length === 2 && upper === 'GET') {
+  payload = call(['issues', 'get-issue', '--repo', repo, '--number', rest[1], '-v'])
+} else if (rest[0] === 'issues' && rest[2] === 'activities' && rest.length === 3 && upper === 'GET') {
+  payload = call(['issues', 'list-issue-activities', '--repo', repo, '--number', rest[1], '-v', ...page()])
+} else if (rest[0] === 'issues' && rest[2] === 'activities' && rest[3] === 'latest' && upper === 'GET') {
+  payload = call(['issues', 'list-issue-activities-latest', '--repo', repo, '--number', rest[1], '--id', rest[4], '-v'])
+} else if (rest[0] === 'issues' && rest[2] === 'comments' && rest.length === 3 && upper === 'GET') {
+  payload = call(['issues', 'list-issue-comments', '--repo', repo, '--number', rest[1], '-v', ...page()])
+} else if (rest[0] === 'issues' && rest[2] === 'comments' && upper === 'POST') {
+  payload = call(['issues', 'post-issue-comment', '--repo', repo, '--number', rest[1], '--data', body ?? '{}', '-v'])
+} else if (rest[0] === 'pulls' && rest.length === 1 && upper === 'GET') {
+  payload = call(['pulls', 'list-pulls', '--repo', repo, '-v', ...flag('state', query('state')),
+    ...flag('order-by', query('order_by')), ...flag('page', query('page') ?? '1'), ...flag('page-size', query('page_size'))])
+} else if (rest[0] === 'branches' && rest.length === 2 && upper === 'GET') {
+  payload = call(['git', 'get-branch', '--repo', repo, '--branch', rest[1], '-v'])
+} else if (rest[0] === 'commits' && rest[2] === 'statuses' && rest.length === 3 && upper === 'GET') {
+  payload = call(['git', 'get-commit-statuses', '--repo', repo, '--commitish', rest[1], '-v'])
+} else if (rest[0] === 'pulls' && rest.length === 2 && upper === 'GET') {
+  payload = call(['pulls', 'get-pull', '--repo', repo, '--number', rest[1], '-v'])
+} else if (rest[0] === 'pulls' && rest[2] === 'commit-statuses' && rest.length === 3 && upper === 'GET') {
+  payload = call(['pulls', 'list-pull-commit-statuses', '--repo', repo, '--number', rest[1], '-v'])
+} else if (rest[0] === 'pulls' && rest[2] === 'comments' && rest.length === 3 && upper === 'GET') {
+  payload = call(['pulls', 'list-pull-comments', '--repo', repo, '--number', rest[1], '-v', ...page()])
+} else if (rest[0] === 'pulls' && rest[2] === 'comments' && upper === 'POST') {
+  payload = call(['pulls', 'post-pull-comment', '--repo', repo, '--number', rest[1], '--data', body ?? '{}', '-v'])
+} else {
+  console.error('cnb-api: unsupported request ' + upper + ' ' + rawPath)
+  process.exit(2)
+}
+process.stdout.write(JSON.stringify(payload) + '\n')

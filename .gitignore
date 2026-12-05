@@ -1,0 +1,12 @@
+# 运行时状态（可随时删除重建）
+.sa/
+.dsh/
+.pnpm-store/
+
+# 本地备份 / 构建产物
+backups/
+dist/
+*.tgz
+*.log
+
+.DS_Store

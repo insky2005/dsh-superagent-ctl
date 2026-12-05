@@ -1,0 +1,33 @@
+#!/bin/sh
+# CNB Source 的 CLI 包装：把令牌锁在一个 600 文件里，不让它进环境变量或模型上下文。
+# 用法：cnb-agent <METHOD> <path> [json body]
+#   cnb-agent GET /group/sub/repo
+#   cnb-agent GET '/group/sub/repo/-/issues?state=open&page_size=5'
+#   cnb-agent POST /group/sub/repo/-/issues/1/comments '{"body":"hi"}'
+# 令牌默认从 $HOME/.config/cnb-agent/token 读取，可用 CNB_TOKEN_FILE 覆盖（写绝对路径）。
+# 接口根默认 https://api.cnb.cool，可用 CNB_API_BASE 覆盖（私有部署）。
+set -eu
+TOKEN_FILE="${CNB_TOKEN_FILE:-$HOME/.config/cnb-agent/token}"
+API_BASE="${CNB_API_BASE:-https://api.cnb.cool}"
+if [ ! -r "$TOKEN_FILE" ]; then
+  echo "cnb-agent: 读不到令牌文件 $TOKEN_FILE" >&2
+  echo "cnb-agent: 运行 install-cnb-agent.sh，或把 CNB_TOKEN_FILE 指向令牌文件" >&2
+  exit 1
+fi
+TOKEN=$(cat "$TOKEN_FILE")
+if [ -z "$TOKEN" ]; then
+  echo "cnb-agent: 令牌文件是空的：$TOKEN_FILE" >&2
+  exit 1
+fi
+METHOD="${1:?用法: cnb-agent <METHOD> <path> [json body]}"
+TARGET="${2:?缺少 path，例如 /group/sub/repo}"
+BODY="${3:-}"
+if [ -n "$BODY" ]; then
+  exec curl -sS --fail-with-body -X "$METHOD" \
+    -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' \
+    -H 'Content-Type: application/json' -d "$BODY" \
+    "$API_BASE$TARGET"
+fi
+exec curl -sS --fail-with-body -X "$METHOD" \
+  -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' \
+  "$API_BASE$TARGET"
