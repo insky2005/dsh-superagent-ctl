@@ -71,7 +71,6 @@ jobs:
           tag_name: ${{ github.ref_name }}
           files: |
             dist/dshsactl
-            dist/dsh-superagent-latest.tgz
             dist/dsh-superagent-*.tgz
             dist/install.sh
             dist/cnb-api
