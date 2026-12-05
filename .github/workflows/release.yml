@@ -34,8 +34,19 @@ jobs:
       - name: Build runtime CLI
         run: make cli
 
-      - name: Build and pack bundle
-        run: SA_RELEASE_TEST=0 make release
+      - name: Install bundle dependencies
+        working-directory: .submodule/dsh-superagent-prototype
+        run: pnpm install --store-dir "$GITHUB_WORKSPACE/.sa/.pnpm-store"
+
+      - name: Build bundle
+        working-directory: .submodule/dsh-superagent-prototype
+        run: pnpm build
+
+      - name: Pack bundle
+        run: |
+          mkdir -p .sa/releases
+          cd .submodule/dsh-superagent-prototype
+          npm pack --pack-destination "$GITHUB_WORKSPACE/.sa/releases"
 
       - name: Collect release assets
         run: |
