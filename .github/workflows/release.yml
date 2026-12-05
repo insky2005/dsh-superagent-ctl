@@ -5,6 +5,10 @@ on:
     tags:
       - 'v*'
 
+concurrency:
+  group: publish-release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -72,3 +76,4 @@ jobs:
             dist/install.sh
             dist/cnb-api
           generate_release_notes: true
+          overwrite_files: true

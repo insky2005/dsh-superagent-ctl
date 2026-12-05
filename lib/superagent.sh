@@ -501,14 +501,69 @@ install_checks() {
   have gh      || warn "没装 gh：GitHub Source 不可用（需要时 brew install gh）"
 }
 
+install_gh_tool() {
+  local os arch tag ver asset url dir binary
+  case "$(uname -s)" in
+    Darwin) os=macOS ;;
+    Linux) os=linux ;;
+    *) warn "无法自动安装 gh：不支持的系统 $(uname -s)"; return 1 ;;
+  esac
+  case "$(uname -m)" in
+    arm64|aarch64) arch=arm64 ;;
+    x86_64|amd64) arch=amd64 ;;
+    *) warn "无法自动安装 gh：不支持的架构 $(uname -m)"; return 1 ;;
+  esac
+  tag="$(curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors https://api.github.com/repos/cli/cli/releases/latest 2>/dev/null \
+    | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -1)"
+  if [ -z "$tag" ]; then
+    warn "无法查询 gh 最新版本；可手动安装：brew install gh"
+    return 1
+  fi
+  ver="$tag"
+  dir="$SA_STATE/.tmp-gh"
+  rm -rf "$dir"
+  mkdir -p "$dir" "$SA_TOOLS"
+  if [ "$os" = macOS ]; then
+    asset="gh_${ver}_macOS_${arch}.zip"
+    url="https://github.com/cli/cli/releases/download/v${ver}/${asset}"
+    if ! curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors "$url" -o "$dir/gh.zip"; then
+      warn "下载 gh 失败：$url"
+      rm -rf "$dir"
+      return 1
+    fi
+    unzip -q -o "$dir/gh.zip" -d "$dir"
+    binary="$dir/gh_${ver}_macOS_${arch}/bin/gh"
+  else
+    asset="gh_${ver}_linux_${arch}.tar.gz"
+    url="https://github.com/cli/cli/releases/download/v${ver}/${asset}"
+    if ! curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors "$url" | tar -xz -C "$dir"; then
+      warn "下载 gh 失败：$url"
+      rm -rf "$dir"
+      return 1
+    fi
+    binary="$dir/gh_${ver}_linux_${arch}/bin/gh"
+  fi
+  if [ ! -x "$binary" ]; then
+    warn "gh 压缩包里没有预期文件：$binary"
+    rm -rf "$dir"
+    return 1
+  fi
+  install -m 755 "$binary" "$SA_TOOLS/gh"
+  rm -rf "$dir"
+  log "GitHub CLI 已安装：$SA_TOOLS/gh"
+}
+
 ensure_github_tool() {
   local real
   mkdir -p "$SA_TOOLS" "$SA_GH_CONFIG"
   chmod 700 "$SA_TOOLS" "$SA_GH_CONFIG" 2>/dev/null || true
   real="$(command -v gh || true)"
   if [ -z "$real" ]; then
-    warn "GitHub 来源需要 gh：brew install gh，装好后重跑 $SA_CLI init"
-    return 0
+    if ! install_gh_tool; then
+      warn "GitHub 来源需要 gh：brew install gh，装好后重跑 $SA_CLI init"
+      return 0
+    fi
+    real="$SA_TOOLS/gh"
   fi
   if [ ! -f "$SA_GH_CONFIG/hosts.yml" ] && [ -f "$HOME/.config/gh-agent/hosts.yml" ]; then
     cp -R "$HOME/.config/gh-agent/." "$SA_GH_CONFIG/" 2>/dev/null || true
