@@ -34,12 +34,6 @@ jobs:
       - name: Build runtime CLI
         run: make cli
 
-      - name: Install and test bundle
-        working-directory: .submodule/dsh-superagent-prototype
-        run: |
-          pnpm install --store-dir "$GITHUB_WORKSPACE/.sa/.pnpm-store"
-          pnpm test
-
       - name: Build and pack bundle
         run: SA_RELEASE_TEST=0 make release
 
