@@ -43,6 +43,13 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ## 远程安装（使用者）
 
 ```sh
+# 推荐（国内访问稳定）
+curl -fsSL https://cdn.jsdelivr.net/gh/insky2005/dsh-superagent-ctl@main/install.sh | bash
+```
+
+GitHub 直连（raw.githubusercontent.com 有时较慢）：
+
+```sh
 curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash
 ```
 
