@@ -83,7 +83,7 @@ cmd_link() {
 # ---------- 命令 ----------
 cmd_lint() {
   local file bad rc=0
-  for file in "$SA_ROOT/lib/superagent.sh" "$SA_ROOT/lib/dev.sh" "$SA_ROOT/bin/dshsactl" "$SA_ROOT/scripts/build-cli.sh"; do
+  for file in "$SA_ROOT/lib/superagent.sh" "$SA_ROOT/lib/dev.sh" "$SA_ROOT/bin/dshsactl" "$SA_ROOT/scripts/build-cli.sh" "$SA_ROOT/install.sh"; do
     [ -f "$file" ] || continue
     bad="$(perl -ne 'print "  $ARGV line $.: $_" if /\$[A-Za-z_][A-Za-z0-9_]*(?=[\x80-\xff])/' "$file" 2>/dev/null || true)"
     if [ -n "$bad" ]; then

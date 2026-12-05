@@ -28,6 +28,7 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ├── lib/superagent.sh          # 运行时实现（进入 dist）
 ├── lib/dev.sh                 # 开发命令实现（不进 dist）
 ├── scripts/build-cli.sh       # 生成单文件 dshsactl
+├── install.sh                 # 远程安装器（curl | bash）
 ├── dist/dshsactl              # make cli 产物，安装用
 ├── docs/                      # 文档索引见 docs/README.md
 ├── tools/                     # cnb-api / gh-agent 包装
@@ -39,7 +40,28 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 - **运行时**：`dshsactl` 默认用 `~/.dshsa`，`make` 用仓库内 `.sa`。
   两边都有 `dsh-home/`、`versions/`、`releases/`、`artifacts/`、`toolchain/`。
 
-## 快速开始（使用者）
+## 远程安装（使用者）
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent/main/install.sh | bash
+```
+
+带发布件一起装：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent/main/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
+```
+
+安装器只装运行时 CLI（默认 `~/.local/bin/dshsactl`），不会装开发命令；
+运行时根默认 `~/.dshsa`。自定义位置：
+
+```sh
+curl ... | bash -s -- --prefix /opt/dshsa
+```
+
+> 需要部署仓 `insky2005/dsh-superagent` 已存在；仓库未建时这条命令会 404。
+
+## 快速开始（使用者，从源码）
 
 ```sh
 git clone --recurse-submodules <本仓库>
