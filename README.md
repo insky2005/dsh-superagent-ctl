@@ -43,13 +43,13 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ## 远程安装（使用者）
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash
 ```
 
 带发布件一起装：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent/main/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
+curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash -s -- --release https://example.com/dsh-superagent-0.1.0.tgz
 ```
 
 安装器只装运行时 CLI（默认 `~/.local/bin/dshsactl`），不会装开发命令；
@@ -59,7 +59,7 @@ curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent/main/insta
 curl ... | bash -s -- --prefix /opt/dshsa
 ```
 
-> 需要部署仓 `insky2005/dsh-superagent` 已存在；仓库未建时这条命令会 404。
+> 需要部署仓 `insky2005/dsh-superagent-ctl` 已存在；仓库未建时这条命令会 404。
 
 ## 快速开始（使用者，从源码）
 

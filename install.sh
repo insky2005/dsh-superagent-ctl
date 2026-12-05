@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # dsh-superagent 远程安装器：只安装运行时 CLI，不需要 clone 仓库。
 #
-#   curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/insky2005/dsh-superagent-ctl/main/install.sh | bash
 #
 # 可选：
 #   ... | bash -s -- --release <tgz-url|tgz-path>   # 同时安装 bundle
@@ -10,7 +10,7 @@
 # 这个脚本不碰 ~/.dsh，也不安装开发命令（release/link/build）。
 set -euo pipefail
 
-REPO="${DSH_SUPERAGENT_REPO:-https://github.com/insky2005/dsh-superagent}"
+REPO="${DSH_SUPERAGENT_REPO:-https://github.com/insky2005/dsh-superagent-ctl}"
 REF="${DSH_SUPERAGENT_REF:-main}"
 PREFIX="${PREFIX:-$HOME/.local}"
 RELEASE=""
