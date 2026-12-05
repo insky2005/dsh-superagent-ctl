@@ -32,6 +32,10 @@ SA_TOOLS="$SA_STATE/bin"                                # agent CLI 都装这里
 SA_CNB_CLI_DIR="$SA_TOOLCHAIN/cnb-cli"                  # 官方 @cnbcool/cnb-cli：与 dsh 平级、互不影响
 SA_GH_CONFIG="$SA_STATE/gh"                             # gh-agent 的 GH_CONFIG_DIR
 SA_CNB_TOKEN_FILE="$SA_STATE/cnb.token"                 # 本实例的 CNB PAT 文件（600）
+SA_RELEASES="$SA_STATE/releases"                        # ./sa release 产出的 tgz
+SA_VERSIONS="$SA_STATE/versions"                        # 版本化安装目录
+SA_CURRENT="$SA_STATE/current"                          # -> versions/<ver>
+SA_PREVIOUS="$SA_STATE/previous-version"                # 回滚目标
 
 log()  { printf '\033[32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m[!]\033[0m %s\n' "$*" >&2; }
@@ -86,10 +90,34 @@ dsh_bin() {
   else return 1; fi
 }
 
+# ---------- bundle 解析 ----------
+bundle_dep() {
+  sed -n 's/^ *"dsh-superagent": *"\(.*\)".*/\1/p' "$SA_HOME/profiles/$SA_PROFILE/package.json" 2>/dev/null | head -1
+}
+
+current_version() {
+  [ -L "$SA_CURRENT" ] && basename "$(readlink "$SA_CURRENT")" || true
+}
+
+# 开发模式（link）用源码；发布模式（file:）用 .sa/current/package
+resolve_bundle() {
+  local dep; dep="$(bundle_dep)"
+  case "$dep" in
+    link:*) SA_BUNDLE="$SA_SRC" ;;
+    file:*)
+      if [ -d "$SA_CURRENT/package" ]; then SA_BUNDLE="$SA_CURRENT/package"; else SA_BUNDLE="$SA_SRC"; fi ;;
+    *)
+      if [ -d "$SA_CURRENT/package" ]; then SA_BUNDLE="$SA_CURRENT/package"; else SA_BUNDLE="$SA_SRC"; fi ;;
+  esac
+  [ -d "$SA_BUNDLE" ] || SA_BUNDLE="$SA_SRC"
+  export DSH_SUPERAGENT_BUNDLE="$SA_BUNDLE"
+}
+
 # ---------- 运行环境 ----------
 load_env() {
   ensure_node
   SA_PORT_RESOLVED="$(resolve_port)"
+  resolve_bundle
   # 本实例的密钥/环境变量（如 QODERCN_PAT）从这里注入，不进 shell 历史
   if [ -f "$SA_SECRETS" ]; then
     set -a
@@ -174,7 +202,7 @@ ensure_toolchain() {
 ensure_repo() {
   # 源码是根仓库的 submodule：不自动 fetch/merge，避免覆盖本地分支。
   if [ -e "$SA_SRC/.git" ]; then
-    log "源码已就位：$SA_SRC（submodule，同步用 git）"
+    log "源码已就位：${SA_SRC}（submodule，同步用 git）"
     return 0
   fi
   if [ -e "$SA_ROOT/.git" ]; then
@@ -213,12 +241,14 @@ ensure_profile() {
   local dir="$SA_HOME/profiles/$SA_PROFILE"
   if [ -d "$dir" ]; then
     log "profile 已存在：${dir}（跳过重建）"
-    return
+  else
+    log "从内置 web 模板创建 profile：$SA_PROFILE"
+    mkdir -p "$SA_HOME"
+    "$(dsh_bin)" --profile "$SA_PROFILE" --from-default-profile web --dump-config >/dev/null
+    [ -d "$dir" ] || die "profile 创建失败：$dir"
   fi
-  log "从内置 web 模板创建 profile：$SA_PROFILE"
-  mkdir -p "$SA_HOME"
-  "$(dsh_bin)" --profile "$SA_PROFILE" --from-default-profile web --dump-config >/dev/null
-  [ -d "$dir" ] || die "profile 创建失败：$dir"
+  # profile 里装发布件时也要用公开源（公司默认 nexus 缺公开包）
+  printf 'registry=https://registry.npmjs.org/\n' > "$dir/.npmrc"
 }
 
 write_patch() {
@@ -265,13 +295,157 @@ $sa_block"; else add="$sa_block"; fi
 }
 
 ensure_plugin() {
-  local dir="$SA_HOME/profiles/$SA_PROFILE"
-  if grep -q "dsh-superagent" "$dir/package.json" 2>/dev/null; then
-    log "bundle 已挂到 profile"
+  local dep; dep="$(bundle_dep)"
+  if [ "$dep" = "link:$SA_SRC" ]; then
+    log "bundle 已挂到 profile（开发模式）"
     return
   fi
   log "挂载 bundle：link:$SA_SRC"
   "$(dsh_bin)" plugin --profile "$SA_PROFILE" add "link:$SA_SRC" >/dev/null
+}
+
+verify_bundle() {
+  local ver="$1" dir="$SA_HOME/profiles/$SA_PROFILE/node_modules/dsh-superagent" actual
+  [ -f "$dir/lib/index.js" ] || die "安装后找不到 $dir/lib/index.js"
+  actual="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$dir/package.json" 2>/dev/null | head -1)"
+  [ "$actual" = "$ver" ] || warn "profile 里的 dsh-superagent 是 ${actual:-?}，期望 $ver"
+}
+
+# 安装一个发布件：解包到 .sa/versions/<ver>，再用 file: 装进 profile
+install_release_ref() {
+  local ref="$1" tgz ver staging prev
+  [ -n "$ref" ] || die "用法：--release <tgz|版本号>"
+  if [ -f "$ref" ]; then
+    tgz="$(cd "$(dirname "$ref")" && pwd)/$(basename "$ref")"
+  elif [ -f "$SA_RELEASES/dsh-superagent-$ref.tgz" ]; then
+    tgz="$SA_RELEASES/dsh-superagent-$ref.tgz"
+  elif [ -f "$ref.tgz" ]; then
+    tgz="$(cd "$(dirname "$ref.tgz")" && pwd)/$(basename "$ref.tgz")"
+  else
+    die "找不到发布包：${ref}（先 ./sa release，或传 tgz 绝对路径）"
+  fi
+
+  ver="$(tar -xOf "$tgz" package/package.json 2>/dev/null | sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' | head -1)"
+  [ -n "$ver" ] || die "无法从发布包读取版本：$tgz"
+
+  mkdir -p "$SA_VERSIONS" "$SA_RELEASES"
+  if [ ! -d "$SA_VERSIONS/$ver/package" ]; then
+    staging="$(mktemp -d "$SA_VERSIONS/.tmp.XXXXXX")"
+    tar -xzf "$tgz" -C "$staging"
+    [ -f "$staging/package/lib/index.js" ] || { rm -rf "$staging"; die "发布包缺 lib/index.js：$tgz"; }
+    [ -f "$staging/package/scripts/dsh-superagent" ] || { rm -rf "$staging"; die "发布包缺 scripts/dsh-superagent（package.json 的 files 要包含 scripts）"; }
+    mv "$staging" "$SA_VERSIONS/$ver"
+    log "已解包：$SA_VERSIONS/$ver"
+  else
+    log "版本已存在，复用：$SA_VERSIONS/$ver"
+  fi
+
+  case "$tgz" in
+    "$SA_RELEASES"/*) ;;
+    *) cp -f "$tgz" "$SA_RELEASES/" ;;
+  esac
+
+  ensure_profile
+  printf 'registry=https://registry.npmjs.org/\n' > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
+  log "安装到 profile：${ver}（file: 方式，peer 依赖由 profile 提供）"
+  "$(dsh_bin)" plugin --profile "$SA_PROFILE" add "file:$tgz" >/dev/null
+  verify_bundle "$ver"
+
+  # 只有装进 profile 成功后才切 current / 记回滚点
+  prev="$(current_version)"
+  [ -n "$prev" ] && [ "$prev" != "$ver" ] && printf '%s\n' "$prev" > "$SA_PREVIOUS"
+  if [ -e "$SA_CURRENT" ] && [ ! -L "$SA_CURRENT" ]; then die "$SA_CURRENT 不是软链，拒绝覆盖"; fi
+  ln -sfn "versions/$ver" "$SA_CURRENT"
+  log "当前版本：$ver"
+}
+
+cmd_release() {
+  local out tgz
+  load_env
+  ensure_node
+  have pnpm || die "缺 pnpm：corepack enable"
+  have git  || die "缺 git"
+  ensure_repo
+  ensure_build
+  if [ "$(printenv SA_RELEASE_TEST)" != "0" ]; then
+    log "运行测试（SA_RELEASE_TEST=0 可跳过）"
+    ( cd "$SA_SRC" && pnpm test >/dev/null ) || die "测试失败，未打包"
+  fi
+  mkdir -p "$SA_RELEASES"
+  log "打包到 $SA_RELEASES"
+  out="$( cd "$SA_SRC" && npm pack --pack-destination "$SA_RELEASES" --cache "$SA_STATE/.npm-cache" 2>&1 | tail -1 )"
+  tgz="$SA_RELEASES/$out"
+  [ -f "$tgz" ] || die "打包失败：$out"
+  log "发布件：$tgz"
+  echo "    ./sa install --release $tgz"
+  echo "    ./sa upgrade --release $tgz"
+}
+
+cmd_upgrade() {
+  local ref=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --release)
+        shift
+        [ $# -gt 0 ] || die "--release 需要 tgz 或版本号"
+        ref="$1"; shift ;;
+      --release=*)
+        ref="$1"; ref="$(printf '%s' "$ref" | cut -d= -f2-)"; shift ;;
+      -*) die "用法：./sa upgrade --release <tgz|版本号>" ;;
+      *) ref="$1"; shift ;;
+    esac
+  done
+  [ -n "$ref" ] || die "用法：./sa upgrade --release <tgz|版本号>"
+  load_env
+  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || die "还没安装：./sa install"
+  install_release_ref "$ref"
+  log "重启以加载新版本"
+  cmd_restart || warn "重启失败；手动 ./sa restart"
+}
+
+cmd_rollback() {
+  local prev tgz
+  load_env
+  prev="$(cat "$SA_PREVIOUS" 2>/dev/null || true)"
+  [ -n "$prev" ] || die "没有回滚目标（先 ./sa upgrade）"
+  tgz="$SA_RELEASES/dsh-superagent-$prev.tgz"
+  [ -f "$tgz" ] || die "找不到旧版本发布包：$tgz"
+  log "回滚到 $prev"
+  install_release_ref "$tgz"
+  log "重启以加载旧版本"
+  cmd_restart || warn "重启失败；手动 ./sa restart"
+}
+
+cmd_versions() {
+  local cur prev dep d v mark active=0
+  cur="$(current_version)"
+  prev="$(cat "$SA_PREVIOUS" 2>/dev/null || true)"
+  dep="$(bundle_dep)"
+  case "$dep" in
+    link:*) echo "模式：开发（link ${SA_SRC}）" ;;
+    file:*) echo "模式：发布（当前 ${cur:-?}）"; active=1 ;;
+    *)      echo "模式：未安装" ;;
+  esac
+  echo "已安装版本（${SA_VERSIONS}）："
+  [ -d "$SA_VERSIONS" ] || { echo "  （无）"; return 0; }
+  for d in "$SA_VERSIONS"/*/; do
+    [ -d "$d/package" ] || continue
+    v="$(basename "$d")"; mark=""
+    if [ "$v" = "$cur" ]; then
+      if [ "$active" = 1 ]; then mark="  ← current"; else mark="  (已安装)"; fi
+    fi
+    [ "$v" = "$prev" ] && mark="$mark  (rollback)"
+    echo "  $v$mark"
+  done
+}
+
+cmd_link() {
+  load_env
+  ensure_repo
+  ensure_build
+  ensure_plugin
+  log "已切换到开发模式（profile → link:${SA_SRC}）"
+  cmd_restart || warn "重启失败；手动 ./sa restart"
 }
 
 # ---------- 命令 ----------
@@ -300,6 +474,20 @@ cmd_doctor() {
 }
 
 cmd_install() {
+  local release=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --release)
+        shift
+        [ $# -gt 0 ] || die "--release 需要 tgz 或版本号"
+        release="$1"; shift ;;
+      --release=*)
+        release="$1"; release="$(printf '%s' "$release" | cut -d= -f2-)"; shift ;;
+      --dev) release=""; shift ;;
+      *) die "用法：./sa install [--release <tgz|版本号>]（默认开发模式 link 源码）" ;;
+    esac
+  done
+
   log "状态目录：$SA_STATE"
   ensure_node
   have pnpm    || die "缺 pnpm：nvm use 22.23.2 && corepack enable"
@@ -311,16 +499,25 @@ cmd_install() {
   load_env
   log "面板端口 ${SA_PORT_RESOLVED}（与 3080/3081 分离）"
   ensure_toolchain
-  ensure_repo
-  ensure_build
   ensure_profile
+  if [ -n "$release" ]; then
+    install_release_ref "$release"
+  else
+    ensure_repo
+    ensure_build
+    ensure_plugin
+  fi
   write_patch
-  ensure_plugin
   ensure_tmux_shim
   log "模型凭据：不复制任何外部文件；启动后在面板 Models 页填，或 export DEEPSEEK_API_KEY"
 
   echo
   log "安装完成"
+  if [ -n "$release" ]; then
+    echo "    模式：发布（版本见 ./sa versions；升级用 ./sa upgrade --release）"
+  else
+    echo "    模式：开发（profile → link src/dsh-superagent）"
+  fi
   echo "    ./sa start      启动（专用 tmux socket: ${SA_TMUX_SOCKET}）"
   echo "    ./sa status     健康状态（0 正常 / 1 没跑 / 2 部件报错 / 3 等配置）"
   echo "    ./sa open       面板 http://127.0.0.1:$SA_PORT_RESOLVED"
@@ -333,11 +530,11 @@ cmd_install() {
 cmd_start() {
   load_env
   dsh_bin >/dev/null 2>&1 || die "dsh 未安装，先 ./sa install"
-  [ -e "$SA_SRC/.git" ] || die "bundle 未安装，先 ./sa install"
+  [ -f "$SA_BUNDLE/scripts/dsh-superagent" ] || die "bundle 未安装，先 ./sa install"
   ensure_tmux_shim
   log "启动中…（端口 ${SA_PORT_RESOLVED}，tmux socket ${SA_TMUX_SOCKET}）"
   local rc=0 out
-  out="$(python3 "$SA_SRC/scripts/dsh-superagent" start --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL" 2>&1)" || rc=$?
+  out="$(python3 "$SA_BUNDLE/scripts/dsh-superagent" start --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL" 2>&1)" || rc=$?
   if [ -n "$out" ]; then printf '%s\n' "$out"; fi
 
   case "$rc" in
@@ -362,13 +559,13 @@ cmd_start() {
   return "$rc"
 }
 
-cmd_stop()    { load_env; python3 "$SA_SRC/scripts/dsh-superagent" stop    --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL"; }
-cmd_restart() { load_env; python3 "$SA_SRC/scripts/dsh-superagent" restart --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL"; }
+cmd_stop()    { load_env; python3 "$SA_BUNDLE/scripts/dsh-superagent" stop    --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL"; }
+cmd_restart() { load_env; python3 "$SA_BUNDLE/scripts/dsh-superagent" restart --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL"; }
 
 cmd_status() {
   load_env
   local rc=0
-  python3 "$SA_SRC/scripts/dsh-superagent" status --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL" || rc=$?
+  python3 "$SA_BUNDLE/scripts/dsh-superagent" status --profile "$SA_PROFILE" --url "$DSH_SUPERAGENT_URL" || rc=$?
   case "$rc" in
     0) ;;
     1) echo "   → 没在跑 / 重复 / 无响应：./sa start" ;;
@@ -435,6 +632,7 @@ export PATH="$SA_DSH_DIR/node_modules/.bin:$SA_STATE/bin:\$PATH"
 export DSH_SUPERAGENT_PROFILE="$SA_PROFILE"
 export DSH_SUPERAGENT_URL="$DSH_SUPERAGENT_URL"
 export SA_SRC="$SA_SRC"
+export DSH_SUPERAGENT_BUNDLE="$SA_BUNDLE"
 export DSH_SUPERAGENT_ARTIFACTS="$SA_ARTIFACTS"
 EOF
   if [ -f "$SA_SECRETS" ]; then
@@ -801,7 +999,12 @@ usage() {
 dsh-superagent 运行脚本 —— 隔离 DSH_HOME + 独立端口
 
   ./sa doctor      环境体检（只读，全绿再 install）
-  ./sa install     一次性安装（dsh CLI + 克隆 + 构建 + profile + 挂载 + 配置）
+  ./sa install     安装（默认开发模式 link 源码；--release <tgz> 装发布件）
+  ./sa release     测试 + 构建 + 打包到 .sa/releases/
+  ./sa upgrade     升级到发布件（保留旧版，可回滚）
+  ./sa rollback    回到上一个版本
+  ./sa versions    列出已安装版本与当前模式
+  ./sa link        切回开发模式（link 源码）
   ./sa start       后台启动
   ./sa stop        优雅停止
   ./sa restart     重启
@@ -821,6 +1024,7 @@ dsh-superagent 运行脚本 —— 隔离 DSH_HOME + 独立端口
 
 可覆盖的环境变量：
   SA_DSH_HOME SA_PORT SA_PROFILE SA_SRC SA_STATE SA_DSH_VERSION SA_FORCE_PATCH
+  SA_ARTIFACTS SA_RELEASES SA_VERSIONS SA_RELEASE_TEST
 
 当前状态：
   隔离 DSH_HOME   $SA_HOME
@@ -839,18 +1043,51 @@ usage_cmd() {
 EOF
     ;;
     install) cat <<'EOF'
-./sa install
-  幂等的一键安装，可反复跑。依次做：
-    1. 在当前 node 下检查依赖（node 22.19+ / pnpm / git / python3 / tmux / gh）
+./sa install [--release <tgz|版本号>]
+  幂等安装，可反复跑。默认是开发模式：
+    1. 检查依赖（node 22.19+ / pnpm / git / python3 / tmux / gh）
     2. 选面板端口：SA_PORT 优先，否则沿用 .sa/port，否则从 3082 起找空闲
     3. 把 dsh CLI 装到 .sa/toolchain（不碰全局 npm）
     4. 检查/初始化源码 submodule（src/dsh-superagent）
     5. pnpm install && pnpm build
-    6. 从内置 web 模板建 profile .sa/dsh-home/profiles/superagent
-    7. 写 cordis.patch.yml（端口 + stateDir），补缺失条目，保留你手改的内容
-    8. 把 bundle 以 link: 方式挂到 profile
+    6. 建 profile + 写 cordis.patch.yml + 以 link: 挂载源码
+  --release 则跳过 4/5/6 的源码部分：把 tgz 解包到 .sa/versions/<ver>，
+  再以 file: 装进 profile。发布件由 ./sa release 生成。
   凭据：一个字节都不复制，启动后在面板填或 export DEEPSEEK_API_KEY。
   重建配置：SA_FORCE_PATCH=1 ./sa install
+EOF
+    ;;
+    release) cat <<'EOF'
+./sa release
+  pnpm install && pnpm build → pnpm test → npm pack。
+  产物在 .sa/releases/dsh-superagent-<version>.tgz，包含 lib、prompts、
+  skills、locale 和 scripts/dsh-superagent。
+  SA_RELEASE_TEST=0 跳过测试；版本号来自 src/dsh-superagent/package.json。
+EOF
+    ;;
+    upgrade) cat <<'EOF'
+./sa upgrade --release <tgz|版本号>
+  装新版本到 .sa/versions/<ver>，切换 .sa/current，再把 profile 指过去，
+  最后重启。旧版本保留在 .sa/versions 与 .sa/releases，可用 ./sa rollback 回退。
+  数据库迁移不可逆，升级前备份 .sa/dsh-home/state/<profile>。
+EOF
+    ;;
+    rollback) cat <<'EOF'
+./sa rollback
+  回到 .sa/previous-version 记录的版本（./sa upgrade 会写这个文件）。
+  只换 bundle 与 .sa/current，.sa/dsh-home 的状态不动。
+EOF
+    ;;
+    versions) cat <<'EOF'
+./sa versions
+  打印当前模式（开发 link / 发布 file）与 .sa/versions 下的版本，
+  标出 current 和 rollback 目标。
+EOF
+    ;;
+    link) cat <<'EOF'
+./sa link
+  从发布模式切回开发模式：构建源码，把 profile 依赖改成 link:src/dsh-superagent，
+  然后重启。.sa/versions 里的版本保留，随时可再 install --release。
 EOF
     ;;
     start) cat <<'EOF'
@@ -955,7 +1192,8 @@ EOF
     uninstall) cat <<'EOF'
 ./sa uninstall
   打印彻底卸载步骤：./sa stop 然后 rm -rf .sa。
-  不会动 ~/.dsh（oh-my-dsh 应用）或 3080/3081。
+  .sa 里只有运行时、已安装版本和密钥；源码在 src/dsh-superagent（submodule），
+  删除 .sa 不会丢代码。不会动 ~/.dsh（oh-my-dsh 应用）或 3080/3081。
 EOF
     ;;
     help|"") usage ;;
@@ -968,7 +1206,12 @@ main() {
   if [ "$#" -gt 0 ]; then shift; fi
   case "$action" in
     doctor)    cmd_doctor ;;
-    install)   cmd_install ;;
+    install)   cmd_install "$@" ;;
+    release)   cmd_release ;;
+    upgrade)   cmd_upgrade "$@" ;;
+    rollback)  cmd_rollback ;;
+    versions)  cmd_versions ;;
+    link)      cmd_link ;;
     start)     cmd_start ;;
     stop)      cmd_stop ;;
     restart)   cmd_restart ;;

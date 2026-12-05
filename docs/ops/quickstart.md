@@ -14,6 +14,7 @@ cd /Users/loie/c/work.ai/dsh-superagent
 ```
 
 > `install` 已在本机实测跑通（dsh CLI 0.2.1-rc.3 + bundle 构建 + profile + 挂载 + 配置）。
+> `release` / `install --release` / `upgrade` / `rollback` 也已实测。
 > `start` 依赖 tmux/ps，必须在你自己的终端里跑。
 >
 > 直接敲 `./sa` 会打印用法 + 当前状态；`./sa help <命令>` 看细节。
@@ -24,7 +25,13 @@ cd /Users/loie/c/work.ai/dsh-superagent
 | 命令 | 作用 |
 |---|---|
 | `./sa doctor` | 体检：node / pnpm / git / python3 / tmux / gh / dsh / 端口 / 是否已初始化 |
-| `./sa install` | 装 dsh CLI（本地，不污染全局）→ 克隆 bundle → `pnpm install && pnpm build` → 建 profile → 挂载 link → 写机器配置。**不复制任何凭据** |
+| `./sa install` | 装 dsh CLI（本地）→ 初始化源码 submodule → 构建 → 建 profile → 挂载 link → 写机器配置。**不复制任何凭据** |
+| `./sa install --release <tgz>` | 安装发布件：解包到 `.sa/versions/<ver>`，以 `file:` 装进 profile |
+| `./sa release` | 测试 + 构建 + 打包到 `.sa/releases/` |
+| `./sa upgrade --release <tgz>` | 升级到发布件，保留旧版本 |
+| `./sa rollback` | 回到上一个版本 |
+| `./sa versions` | 列出已安装版本、当前模式与回滚目标 |
+| `./sa link` | 从发布模式切回开发模式（link 源码） |
 | `./sa start` | 在专用 tmux server 里后台启动 |
 | `./sa stop` | 优雅停止（等 Executor 收尾，最多 5 分钟） |
 | `./sa restart` | 重启 |
