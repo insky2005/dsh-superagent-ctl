@@ -132,8 +132,8 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh
 |---|---|---|
 | GitHub | `gh-agent` 包装 | `gh-agent auth login` |
 | CNB | `cnb-cli`、`cnb-api` | 写入 CNB 令牌 `~/.dshsa/cnb.token` |
-| 钉钉 | 检测 `dws` | 安装 `dws`，面板扫码/登录 |
-| 飞书 | 检测 `lark-cli` | 安装并配置 bot 身份 |
+| 钉钉 | 自动安装 `dws`（npm `dingtalk-workspace-cli`） | `dws auth login` 或面板扫码 |
+| 飞书 | 自动安装 `lark-cli`（npm `@larksuite/cli`） | 配置 bot 身份 |
 
 ```sh
 make release                              # 测试 + 构建 + 打包到 .sa/releases/

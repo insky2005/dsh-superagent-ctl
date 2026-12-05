@@ -25,7 +25,7 @@ SA_SOURCES="${SA_SOURCES:-github}"
 SA_REPO_URL="${SA_REPO_URL:-https://github.com/deepseek-ai/dsh-superagent-prototype.git}"
 SA_TMUX_SOCKET="${SA_TMUX_SOCKET:-dsh-superagent}"    # 专用 tmux server，隔离于你的其他会话
 SA_PORT_FILE="$SA_STATE/port"
-SA_TOOLS="$SA_STATE/bin"                                # agent CLI 都装这里，和 dsh 一样不碰全局
+SA_TOOLS="${SA_TOOLS:-$SA_STATE/bin}"                     # agent CLI 都装这里，和 dsh 一样不碰全局
 SA_CNB_CLI_DIR="$SA_TOOLCHAIN/cnb-cli"                  # 官方 @cnbcool/cnb-cli：与 dsh 平级、互不影响
 SA_GH_CONFIG="$SA_STATE/gh"                             # gh-agent 的 GH_CONFIG_DIR
 SA_CNB_TOKEN_FILE="$SA_STATE/cnb.token"                 # 本实例的 CNB PAT 文件（600）
@@ -568,20 +568,42 @@ ensure_cnb_tools() {
   fi
 }
 
+install_npm_tool() {
+  local dir="$1" package="$2" bin="$3" label="$4"
+  mkdir -p "$dir" "$SA_TOOLS"
+  chmod 700 "$SA_TOOLS" 2>/dev/null || true
+  if [ ! -x "$dir/node_modules/.bin/$bin" ]; then
+    printf '{"private":true}\n' > "$dir/package.json"
+    printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$dir/.npmrc"
+    if ! ( cd "$dir" && pnpm add "$package" >/dev/null 2>&1 ); then
+      if [ ! -x "$dir/node_modules/.bin/$bin" ]; then
+        warn "${label} 安装失败（${package}）"
+        return 1
+      fi
+    fi
+  fi
+  ln -sfn "$dir/node_modules/.bin/$bin" "$SA_TOOLS/$bin"
+  log "${label} 已就绪（$SA_TOOLS/${bin}）"
+}
+
 ensure_dingtalk_tool() {
   if have dws; then
     log "钉钉 CLI 已就绪（dws）"
-  else
-    warn "钉钉来源需要 dws；装好后在面板扫码或登录"
+  elif ! install_npm_tool "$SA_TOOLCHAIN/dws" "dingtalk-workspace-cli" "dws" "钉钉 CLI"; then
+    warn "钉钉来源不可用；装好 dws 后重跑 $SA_CLI init"
+    return 0
   fi
+  warn "钉钉还需要登录：dws auth login，或在面板扫码"
 }
 
 ensure_feishu_tool() {
   if have lark-cli; then
     log "飞书 CLI 已就绪（lark-cli）"
-  else
-    warn "飞书来源需要 lark-cli；按部署文档配置 bot"
+  elif ! install_npm_tool "$SA_TOOLCHAIN/lark-cli" "@larksuite/cli" "lark-cli" "飞书 CLI"; then
+    warn "飞书来源不可用；装好 lark-cli 后重跑 $SA_CLI init"
+    return 0
   fi
+  warn "飞书还需要配置 bot 身份：参考部署文档的 lark-cli strict mode bot"
 }
 
 install_source_tools() {
