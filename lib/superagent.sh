@@ -297,9 +297,9 @@ install_release_ref() {
     [ -f "$staging/package/lib/index.js" ] || { rm -rf "$staging"; die "发布包缺 lib/index.js：$tgz"; }
     [ -f "$staging/package/scripts/dsh-superagent" ] || { rm -rf "$staging"; die "发布包缺 scripts/dsh-superagent（package.json 的 files 要包含 scripts）"; }
     mv "$staging" "$SA_VERSIONS/$ver"
-    log "准备 dsh-superagent ${ver}"
+    log "准备运行时 dsh-superagent ${ver}"
   else
-    log "dsh-superagent ${ver} 已存在，复用"
+    log "运行时 dsh-superagent ${ver} 已存在，复用"
   fi
 
   # 统一存成规范文件名，rollback 才能按版本找回发布件
@@ -309,7 +309,7 @@ install_release_ref() {
   tgz="$canonical"
 
   printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
-  log "安装 dsh-superagent ${ver}"
+  log "安装运行时 dsh-superagent ${ver}"
   "$(dsh_bin)" plugin --profile "$SA_PROFILE" add "file:$tgz" >/dev/null
   verify_bundle "$ver"
 
@@ -318,7 +318,7 @@ install_release_ref() {
   [ -n "$prev" ] && [ "$prev" != "$ver" ] && printf '%s\n' "$prev" > "$SA_PREVIOUS"
   if [ -e "$SA_CURRENT" ] && [ ! -L "$SA_CURRENT" ]; then die "$SA_CURRENT 不是软链，拒绝覆盖"; fi
   ln -sfn "versions/$ver" "$SA_CURRENT"
-  log "当前版本：$ver"
+  log "当前运行时版本：$ver"
 }
 
 cmd_upgrade() {
@@ -426,6 +426,7 @@ cmd_init() {
     esac
   done
   install_checks
+  log "初始化 dshsactl（管理 dsh-superagent 运行时）"
   log "数据目录：${SA_STATE}"
   load_env
   log "面板端口：${SA_PORT_RESOLVED}"
@@ -440,7 +441,7 @@ cmd_init() {
   ver="$(current_version)"
   echo
   log "初始化完成"
-  echo "  dsh-superagent ${ver:-?} 已安装"
+  echo "  运行时 dsh-superagent ${ver:-?} 已安装"
   echo "  数据目录：${SA_STATE}"
   echo "  面板：http://127.0.0.1:${SA_PORT_RESOLVED}"
   echo
@@ -453,8 +454,8 @@ cmd_version() {
   if [ -d "$SA_CURRENT/package" ]; then
     bundle="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$SA_CURRENT/package/package.json" | head -1)"
   fi
-  echo "dshsactl ${SA_CTL_VERSION}"
-  echo "dsh-superagent ${bundle}"
+  echo "CLI      dshsactl ${SA_CTL_VERSION}"
+  echo "运行时   dsh-superagent ${bundle}"
 }
 
 cmd_start() {
