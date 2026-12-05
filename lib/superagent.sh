@@ -260,7 +260,7 @@ install_release_ref() {
       mkdir -p "$SA_RELEASES"
       tmp="$SA_RELEASES/.download-$$.tgz"
       log "下载发布包：$ref"
-      curl -fsSL --http1.1 "$ref" -o "$tmp" || { rm -f "$tmp"; die "下载失败：$ref"; }
+      curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors "$ref" -o "$tmp" || { rm -f "$tmp"; die "下载失败：$ref"; }
       tgz="$tmp" ;;
   esac
 
@@ -278,7 +278,7 @@ install_release_ref() {
           mkdir -p "$SA_RELEASES"
           tmp="$SA_RELEASES/.download-$$.tgz"
           log "下载发布包：$ref"
-          curl -fsSL --http1.1 "$SA_RELEASES_BASE/dsh-superagent-$ref.tgz" -o "$tmp" || { rm -f "$tmp"; die "下载失败：$ref"; }
+          curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors "$SA_RELEASES_BASE/dsh-superagent-$ref.tgz" -o "$tmp" || { rm -f "$tmp"; die "下载失败：$ref"; }
           tgz="$tmp" ;;
         *) die "找不到发布包：${ref}（默认会用 $SA_RELEASES_BASE 的最新版）" ;;
       esac

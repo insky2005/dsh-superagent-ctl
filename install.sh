@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # dsh-superagent 远程安装器：只安装运行时 CLI，不需要 clone 仓库。
 #
-#   curl -fsSL --http1.1 https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash
+#   curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash
 #
 # 可选：
 #   ... | bash -s -- --release <tgz-url|tgz-path>   # 同时安装 bundle
@@ -65,7 +65,7 @@ if [ -z "$SOURCE" ] && [ -z "$ARCHIVE" ]; then
   have curl || die "缺 curl（远程安装需要它；离线可用 --source/--archive）"
   for url in "$BASE/dshsactl"; do
     echo "==> 下载 $url" >&2
-    if curl -fsSL --http1.1 "$url" -o "$tmp/dshsactl" 2>/dev/null \
+    if curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors "$url" -o "$tmp/dshsactl" 2>/dev/null \
        && head -1 "$tmp/dshsactl" | grep -q '^#!/usr/bin/env bash' \
        && bash -n "$tmp/dshsactl" 2>/dev/null; then
       out="$tmp/dshsactl"
@@ -87,7 +87,7 @@ if [ -z "$out" ]; then
     REPO="${REPO%.git}"
     url="$REPO/archive/$REF.tar.gz"
     echo "==> 未取到预构建 CLI，回退源码 $url" >&2
-    curl -fsSL --http1.1 "$url" -o "$tmp/src.tar.gz"
+    curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors "$url" -o "$tmp/src.tar.gz"
     mkdir -p "$tmp/src"
     tar -xzf "$tmp/src.tar.gz" -C "$tmp/src" --strip-components=1
     root="$tmp/src"
@@ -115,7 +115,7 @@ if [ -n "$RELEASE" ]; then
     http://*|https://*)
       have curl || die "缺 curl"
       echo "==> 下载发布件 $RELEASE" >&2
-      curl -fsSL --http1.1 "$RELEASE" -o "$tmp/release.tgz"
+      curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors "$RELEASE" -o "$tmp/release.tgz"
       release_file="$tmp/release.tgz"
       ;;
     *)
