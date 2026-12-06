@@ -1,0 +1,11 @@
+.git
+.github
+.submodule
+.sa
+.pnpm-store
+backups
+dist
+docs
+.dsh
+*.log
+.DS_Store

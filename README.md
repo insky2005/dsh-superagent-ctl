@@ -29,6 +29,8 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ├── lib/dev.sh                 # 开发命令实现（不进 dist）
 ├── scripts/build-cli.sh       # 生成单文件 dshsactl
 ├── install.sh                 # 远程安装器（curl | bash）
+├── Dockerfile                 # 预安装镜像（构建期 init）
+├── docker/                    # 容器入口 / 健康检查
 ├── .github/workflows/release.yml  # tag 触发：构建并上传 Releases
 ├── dist/dshsactl              # make cli 产物，安装用
 ├── docs/                      # 文档索引见 docs/README.md
@@ -117,6 +119,29 @@ Makefile 的目标默认把运行时根指向仓库内 `.sa`，不会动 `~/.dsh
 | release/link/build/test/lint/sync/setup/tools/cnb-config | `lib/dev.sh` | 否 |
 
 `make release`、`make test` 这类命令只在源码仓库里可用；安装后的 `dshsactl` 里没有这些函数。
+
+## Docker
+
+镜像在构建阶段完成预安装（系统依赖、`dshsactl`、dsh CLI、bundle、profile、全部来源 CLI），
+启动时入口用 `dshsactl initialized` 判断 `/data/.init-done` 与 profile/来源，
+匹配就跳过 init（端口/监听地址只走 `prepare` 刷新），只在不匹配或空卷时补做一次。
+
+```sh
+docker build -t dsh-superagent:local .
+docker run -d --name dsh-superagent --restart unless-stopped \
+  -p 3082:3082 -v dshsa-data:/data \
+  -e DEEPSEEK_API_KEY='换成你的API Key' \
+  -e DSH_SUPERAGENT_ACCESS_PASSWORD='换成访问密码' \
+  dsh-superagent:local
+```
+
+设置访问密码后，使用者直接打开 `http://<服务器>:3082/`，输入一次密码即可，
+不需要看日志或抄 token。可信内网可改用 `-e DSH_SUPERAGENT_AUTO_LOGIN=1` 免密码。
+不设密码时仍可沿用 token 模式：`make docker-token`。
+
+init 相关 ENV：`DSH_SUPERAGENT_SOURCES`、`SA_PORT`、`SA_HOST`、`DSH_SUPERAGENT_RELEASE`、
+`DSH_SUPERAGENT_NPM_REGISTRY`；`DSH_SUPERAGENT_FORCE_INIT=1` 可强制重跑 init。
+完整参数、数据卷和升级说明见 [Docker 部署](docs/ops/docker.md)。
 
 ## 初始化 / 升级
 

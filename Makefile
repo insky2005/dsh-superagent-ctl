@@ -1,6 +1,11 @@
 SHELL := /bin/bash
 REPO := $(CURDIR)
 PREFIX ?= $(HOME)/.local
+DOCKER ?= docker
+DOCKER_IMAGE ?= dsh-superagent:local
+DOCKER_PORT ?= 3082
+DOCKER_VOLUME ?= dshsa-data
+DOCKER_BUILD_ARGS ?=
 DEV_ENV := DSH_SUPERAGENT_HOME=$(REPO)/.sa SA_ALLOW_DEV=1 SA_CLI=make
 
 # 在 .sa 运行时根里执行库函数
@@ -20,6 +25,7 @@ help:
 	  '  make tools-install | tools-check | tools-fix-bundle | cnb-config' \
 	  '  make upgrade ARGS="--release <tgz>"   # 升级 .sa 实例' \
 	  '  make cli | install-cli               # 生成/安装独立运行时 dshsactl' \
+	  '  make docker-build | docker-run | docker-stop | docker-logs | docker-token' \
 	  '' \
 	  '使用者请用 ./bin/dshsactl ...（运行时根 ~/.dshsa）'
 
@@ -113,4 +119,25 @@ install-cli: cli
 	@case ":$$PATH:" in *":$(PREFIX)/bin:"*) ;; *) echo "注意：$(PREFIX)/bin 不在 PATH，先加进 PATH";; esac
 	@echo "命令名补全：新开终端生效；当前 shell 执行 rehash（zsh）或 hash -r（bash）"
 
-.PHONY: help doctor init install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup tools-install tools-check tools-fix-bundle cnb-config cli install-cli
+docker-build:
+	@$(DOCKER) build $(DOCKER_BUILD_ARGS) -t $(DOCKER_IMAGE) .
+
+docker-run: docker-build
+	@$(DOCKER) run -d --name dsh-superagent --restart unless-stopped \
+	  -p $(DOCKER_PORT):$(DOCKER_PORT) -e SA_PORT=$(DOCKER_PORT) \
+	  -v $(DOCKER_VOLUME):/data $(DOCKER_IMAGE)
+	@echo "dsh-superagent 已启动：http://127.0.0.1:$(DOCKER_PORT)/"
+	@echo "首次启动用 make docker-logs 取 ?token= 面板地址"
+
+docker-stop:
+	-@$(DOCKER) stop dsh-superagent
+	-@$(DOCKER) rm dsh-superagent
+
+docker-logs:
+	@$(DOCKER) logs -f dsh-superagent
+
+docker-token:
+	@echo "面板地址（远程访问把 127.0.0.1 换成服务器地址）："
+	@$(DOCKER) logs dsh-superagent 2>&1 | grep -o 'http://127.0.0.1:[0-9]*/?token=[^ ]*' | tail -1 || true
+
+.PHONY: help doctor init install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup tools-install tools-check tools-fix-bundle cnb-config cli install-cli docker-build docker-run docker-stop docker-logs docker-token

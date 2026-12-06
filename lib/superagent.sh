@@ -17,11 +17,15 @@ SA_ARTIFACTS="${SA_ARTIFACTS:-$SA_STATE/artifacts}"     # 启动日志 / 控制�
 SA_TOOLCHAIN="${SA_TOOLCHAIN:-$SA_STATE/toolchain}"     # 所有本地工具都在这一个根下（不碰全局 npm）
 SA_DSH_DIR="${SA_DSH_DIR:-$SA_TOOLCHAIN/dsh}"          # dsh CLI：独立 package.json，版本钉死
 SA_DSH_SCOPE="$SA_DSH_DIR/node_modules/@deepseek-ai"     # 宿主包唯一来源（bundle / profile 都指这里）
-SA_PROFILE="${SA_PROFILE:-superagent}"
+SA_PROFILE="${SA_PROFILE:-${DSH_SUPERAGENT_PROFILE:-superagent}}"
 SA_DSH_VERSION="${SA_DSH_VERSION:-0.2.1-rc.3}"
 SA_NPM_REGISTRY="${DSH_SUPERAGENT_NPM_REGISTRY:-https://registry.npmmirror.com/}"
 SA_CTL_VERSION="${DSH_SUPERAGENT_CTL_VERSION:-0.1.0}"
-SA_SOURCES="${SA_SOURCES:-github}"
+SA_HOST="${SA_HOST:-${DSH_SUPERAGENT_HOST:-127.0.0.1}}"   # 面板监听地址；容器里保持 loopback，由入口访问代理暴露
+SA_SOURCES="${SA_SOURCES:-${DSH_SUPERAGENT_SOURCES:-github}}"
+SA_PORT="${SA_PORT:-${DSH_SUPERAGENT_PORT:-}}"
+SA_PNPM_STORE_DIR="${SA_PNPM_STORE_DIR:-${DSH_SUPERAGENT_PNPM_STORE_DIR:-}}"   # 容器/挂载卷里固定 store，避免与镜像层不一致
+SA_DOCUMENTS_DIR="${SA_DOCUMENTS_DIR:-${DSH_SUPERAGENT_DOCUMENTS_DIR:-}}"   # 容器里没有 xdg-user-dir，显式指定默认工作区父目录
 SA_REPO_URL="${SA_REPO_URL:-https://github.com/deepseek-ai/dsh-superagent-prototype.git}"
 SA_TMUX_SOCKET="${SA_TMUX_SOCKET:-dsh-superagent}"    # 专用 tmux server，隔离于你的其他会话
 SA_PORT_FILE="$SA_STATE/port"
@@ -39,6 +43,14 @@ log()  { printf '\033[32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m[!]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+with_pnpm_store() {
+  # SA_PNPM_STORE_DIR 为空时保持 pnpm 默认行为；容器里固定到数据卷内。
+  if [ -n "${SA_PNPM_STORE_DIR:-}" ]; then
+    pnpm_config_store_dir="$SA_PNPM_STORE_DIR" "$@"
+  else
+    "$@"
+  fi
+}
 
 # ---------- 端口 ----------
 port_free() {  # $1 = port
@@ -126,8 +138,8 @@ load_env() {
   export DSH_HOME="$SA_HOME"
   export DSH_SUPERAGENT_ARTIFACTS="$SA_ARTIFACTS"
   export DSH_SUPERAGENT_PROFILE="$SA_PROFILE"
-  export DSH_SUPERAGENT_URL="http://127.0.0.1:$SA_PORT_RESOLVED"
-  export PATH="$SA_DSH_DIR/node_modules/.bin:$SA_STATE/bin:$PATH"
+  export DSH_SUPERAGENT_URL="http://$SA_HOST:$SA_PORT_RESOLVED"
+  export PATH="$SA_DSH_DIR/node_modules/.bin:$SA_TOOLS:$SA_STATE/bin:$PATH"
   if [ -s "$SA_CNB_TOKEN_FILE" ]; then export CNB_TOKEN_FILE="$SA_CNB_TOKEN_FILE"; fi
   if [ -x "$SA_CNB_CLI_DIR/node_modules/.bin/cnb" ]; then export CNB_CLI_BIN="$SA_CNB_CLI_DIR/node_modules/.bin/cnb"; fi
 }
@@ -198,8 +210,13 @@ ensure_profile() {
     "$(dsh_bin)" --profile "$SA_PROFILE" --from-default-profile web --dump-config >/dev/null
     [ -d "$dir" ] || die "profile 创建失败：$dir"
   fi
-  # profile 里装发布件时也要用公开源（公司默认 nexus 缺公开包）
-  printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$dir/.npmrc"
+  # profile 里装发布件时也要用公开源（公司默认 nexus 缺公开包）；
+  # 容器里把 store-dir 固定在数据卷内，构建期（镜像层）与运行期一致。
+  if [ -n "$SA_PNPM_STORE_DIR" ]; then
+    printf 'registry=%s\nstore-dir=%s\n' "$SA_NPM_REGISTRY" "$SA_PNPM_STORE_DIR" > "$dir/.npmrc"
+  else
+    printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$dir/.npmrc"
+  fi
 }
 
 source_enabled() {
@@ -286,10 +303,13 @@ write_patch() {
   local state_dir="${SA_STATE_DIR:-$SA_HOME/state/$SA_PROFILE}"
   mkdir -p "$SA_STATE" "$state_dir" "$dir"
 
-  local web_block sa_block changed=0 before=""
+  local web_block sa_block workspace_block="" changed=0 before="" host="$SA_HOST"
   if [ -f "$file" ]; then before="$(cksum "$file")"; fi
-  web_block=$'- id: webserver\n  config:\n    host: 127.0.0.1\n    port: '"$SA_PORT_RESOLVED"
+  web_block=$'- id: webserver\n  config:\n    host: '"$host"$'\n    port: '"$SA_PORT_RESOLVED"
   sa_block=$'- id: dsh-superagent\n  config:\n    stateDir: '"$state_dir"
+  if [ -n "$SA_DOCUMENTS_DIR" ]; then
+    workspace_block=$'- id: workspace-controller\n  config:\n    documentsDirectory: '"$SA_DOCUMENTS_DIR"
+  fi
 
   if [ ! -f "$file" ] || [ "${SA_FORCE_PATCH:-0}" = "1" ]; then
     printf '# 由 dshsactl 生成：面板端口 + stateDir。改端口后 dshsactl restart；重建用 SA_FORCE_PATCH=1\n%s\n%s\n' \
@@ -314,11 +334,83 @@ $sa_block"; else add="$sa_block"; fi
     fi
   fi
 
+  if [ -n "$workspace_block" ] && ! grep -qE '^[[:space:]]*- id: workspace-controller' "$file"; then
+    printf '\n%s\n' "$workspace_block" >> "$file"
+  fi
+
   local src disabled
   for src in github dingtalk cnb feishu; do
     if source_enabled "$src"; then disabled=false; else disabled=true; fi
     update_source_block "$file" "dsh-superagent-$src" "$disabled"
   done
+  # 已有配置只改 webserver 的 host/port，保留面板里写入的其他内容
+  python3 - "$file" "$host" "$SA_PORT_RESOLVED" <<'PY'
+import re, sys
+path, host, port = sys.argv[1:4]
+lines = open(path).read().splitlines()
+out, i, found = [], 0, False
+while i < len(lines):
+    if lines[i].strip() == '- id: webserver':
+        found = True
+        out.append(lines[i])
+        i += 1
+        block = []
+        while i < len(lines) and not lines[i].startswith('- id:'):
+            block.append(lines[i]); i += 1
+        for key, value in (('host', host), ('port', port)):
+            pattern = re.compile(r'^(\s+' + key + r':\s*).*$')
+            for index, line in enumerate(block):
+                if pattern.match(line):
+                    block[index] = pattern.sub(lambda m: m.group(1) + value, line)
+                    break
+            else:
+                at = len(block)
+                for index, line in enumerate(block):
+                    if re.match(r'^\s+config:\s*$', line):
+                        at = index + 1
+                        break
+                block.insert(at, '    ' + key + ': ' + value)
+        out.extend(block)
+    else:
+        out.append(lines[i]); i += 1
+if found:
+    open(path, 'w').write(chr(10).join(out).rstrip() + chr(10))
+PY
+
+  if [ -n "$SA_DOCUMENTS_DIR" ]; then
+    python3 - "$file" "$SA_DOCUMENTS_DIR" <<'PY'
+import re, sys
+path, documents = sys.argv[1:3]
+lines = open(path).read().splitlines()
+out, i, found = [], 0, False
+while i < len(lines):
+    if lines[i].strip() == '- id: workspace-controller':
+        found = True
+        out.append(lines[i])
+        i += 1
+        block = []
+        while i < len(lines) and not lines[i].startswith('- id:'):
+            block.append(lines[i]); i += 1
+        pattern = re.compile(r'^(\s+documentsDirectory:\s*).*$')
+        for index, line in enumerate(block):
+            if pattern.match(line):
+                block[index] = pattern.sub(lambda m: m.group(1) + documents, line)
+                break
+        else:
+            at = len(block)
+            for index, line in enumerate(block):
+                if re.match(r'^\s+config:\s*$', line):
+                    at = index + 1
+                    break
+            block.insert(at, '    documentsDirectory: ' + documents)
+        out.extend(block)
+    else:
+        out.append(lines[i]); i += 1
+if found:
+    open(path, 'w').write(chr(10).join(out).rstrip() + chr(10))
+PY
+  fi
+
   if [ "$before" != "$(cksum "$file")" ]; then changed=1; fi
 
   local p; p="$(sed -n 's/^ *port: *\([0-9][0-9]*\)$/\1/p' "$file" | head -1)"
@@ -397,9 +489,13 @@ install_release_ref() {
   if [ -n "$tmp" ]; then rm -f "$tmp"; fi
   tgz="$canonical"
 
-  printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
+  if [ -n "$SA_PNPM_STORE_DIR" ]; then
+    printf 'registry=%s\nstore-dir=%s\n' "$SA_NPM_REGISTRY" "$SA_PNPM_STORE_DIR" > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
+  else
+    printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_HOME/profiles/$SA_PROFILE/.npmrc"
+  fi
   log "安装运行时 dsh-superagent ${ver}"
-  "$(dsh_bin)" plugin --profile "$SA_PROFILE" add "file:$tgz" >/dev/null
+  with_pnpm_store "$(dsh_bin)" plugin --profile "$SA_PROFILE" add "file:$tgz" >/dev/null
   verify_bundle "$ver"
 
   # 只有装进 profile 成功后才切 current / 记回滚点
@@ -586,8 +682,12 @@ ensure_cnb_tools() {
     log "CNB CLI 已就绪"
   else
     printf '{"private":true}\n' > "$SA_CNB_CLI_DIR/package.json"
-    printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_CNB_CLI_DIR/.npmrc"
-    if ( cd "$SA_CNB_CLI_DIR" && pnpm add @cnbcool/cnb-cli >/dev/null 2>&1 ); then
+    if [ -n "$SA_PNPM_STORE_DIR" ]; then
+      printf 'registry=%s\nstore-dir=%s\n' "$SA_NPM_REGISTRY" "$SA_PNPM_STORE_DIR" > "$SA_CNB_CLI_DIR/.npmrc"
+    else
+      printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_CNB_CLI_DIR/.npmrc"
+    fi
+    if ( cd "$SA_CNB_CLI_DIR" && with_pnpm_store pnpm add @cnbcool/cnb-cli >/dev/null 2>&1 ); then
       log "CNB CLI 已安装"
     else
       warn "安装 @cnbcool/cnb-cli 失败；CNB 来源暂时不可用"
@@ -628,9 +728,12 @@ install_npm_tool() {
   mkdir -p "$dir" "$SA_TOOLS"
   chmod 700 "$SA_TOOLS" 2>/dev/null || true
   if [ ! -x "$dir/node_modules/.bin/$bin" ]; then
+    rm -rf "$dir/node_modules"
     printf '{"private":true}\n' > "$dir/package.json"
     printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$dir/.npmrc"
-    if ! ( cd "$dir" && pnpm add "$package" >/dev/null 2>&1 ); then
+    log "安装 ${label}（${package}，首次可能需要几分钟）"
+    # 钉钉 CLI 的 tarball 约 145MB；npm 对大包和慢链路比 pnpm 更稳。
+    if ! ( cd "$dir" && npm install --no-audit --no-fund --loglevel=error --registry="$SA_NPM_REGISTRY" --cache "$SA_STATE/.npm-cache" --fetch-retries=5 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 "$package" >/dev/null ); then
       if [ ! -x "$dir/node_modules/.bin/$bin" ]; then
         warn "${label} 安装失败（${package}）"
         return 1
@@ -693,6 +796,19 @@ cmd_init() {
   install_release_ref "$release"
   write_patch
   ensure_tmux_shim
+
+  # 启动时只看这个标记，避免每次 docker start 都重跑 init
+  mkdir -p "$SA_STATE"
+  {
+    echo "initialized=1"
+    echo "version=$(current_version)"
+    echo "profile=$SA_PROFILE"
+    echo "sources=$SA_SOURCES"
+    echo "host=$SA_HOST"
+    echo "port=$SA_PORT_RESOLVED"
+    echo "at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+  } > "$SA_STATE/.init-done"
+
   log "首次在面板填写模型凭据即可；不会复制其他实例的凭据"
 
   local ver
@@ -706,6 +822,48 @@ cmd_init() {
   echo
   echo "  下一步：$SA_CLI start"
   echo "  启动后打开面板，完成模型和 GitHub 仓库配置。"
+}
+
+cmd_initialized() {
+  # 供容器入口判断：已初始化且 init 关键配置没变时返回 0，避免重复 init
+  local marker="$SA_STATE/.init-done"
+  [ -f "$marker" ] || return 1
+  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || return 1
+  [ -e "$SA_CURRENT" ] || return 1
+  dsh_bin >/dev/null 2>&1 || return 1
+  grep -qx "profile=$SA_PROFILE" "$marker" || return 1
+  # 不比较 marker 里的 sources：镜像预装全部工具，运行时只切换启用状态。
+  # 上次 init 即使某个来源工具安装失败也会写 marker；这里补校验，下次启动自动重试。
+  if source_enabled github && [ ! -x "$SA_TOOLS/gh-agent" ]; then return 1; fi
+  if source_enabled cnb && [ ! -x "$SA_TOOLS/cnb-api" ]; then return 1; fi
+  if source_enabled dingtalk && [ ! -x "$SA_TOOLS/dws" ]; then return 1; fi
+  if source_enabled feishu && [ ! -x "$SA_TOOLS/lark-cli" ]; then return 1; fi
+  return 0
+}
+
+cmd_prepare() {
+  # 只刷新 host/port 配置，不重新安装；容器每次启动都会走这里。
+  [ -d "$SA_HOME/profiles/$SA_PROFILE" ] || die "还没初始化：$SA_CLI init"
+  load_env
+  write_patch
+  if [ -n "$SA_DOCUMENTS_DIR" ]; then
+    mkdir -p "$SA_DOCUMENTS_DIR"
+  fi
+  ensure_tmux_shim
+}
+
+cmd_run() {
+  load_env
+  dsh_bin >/dev/null 2>&1 || die "dsh 未安装，先 $SA_CLI init"
+  [ -f "$SA_BUNDLE/scripts/dsh-superagent" ] || die "还没初始化，先 $SA_CLI init"
+  # 容器入口通过 SA_RUN_LOG 让 tee 落一份日志，供反向代理读取当前 launch token；
+  # 同时保留 stdout，docker logs 仍然可用。
+  if [ -n "${SA_RUN_LOG:-}" ]; then
+    mkdir -p "$(dirname "$SA_RUN_LOG")"
+    exec > >(tee "$SA_RUN_LOG") 2>&1
+  fi
+  log "前台启动 dsh-superagent（容器/PID 1 模式）"
+  exec "$(dsh_bin)" --profile "$SA_PROFILE" --no-open
 }
 
 cmd_version() {
@@ -838,7 +996,7 @@ cmd_env() {
   cat <<EOF
 # source 这段进入隔离环境：dshsactl env > /tmp/sa.env && . /tmp/sa.env
 export DSH_HOME="$SA_HOME"
-export PATH="$SA_DSH_DIR/node_modules/.bin:$SA_STATE/bin:\$PATH"
+export PATH="$SA_DSH_DIR/node_modules/.bin:$SA_TOOLS:$SA_STATE/bin:\$PATH"
 export DSH_SUPERAGENT_PROFILE="$SA_PROFILE"
 export DSH_SUPERAGENT_URL="$DSH_SUPERAGENT_URL"
 export SA_SRC="$SA_SRC"
@@ -967,9 +1125,10 @@ dsh-superagent 运行时
   $SA_CLI uninstall            卸载（--all 连 CLI 一起删）
   $SA_CLI doctor               检查环境
   $SA_CLI version              查看版本
+  $SA_CLI run                  前台运行（容器/PID 1 用）
   $SA_CLI help                 显示本帮助
 
-高级命令：env、creds、versions、rollback、tmux
+高级命令：env、creds、versions、rollback、tmux、prepare、initialized
 数据目录：${SA_STATE}（DSH_SUPERAGENT_HOME 可覆盖）
 EOF
 }
@@ -988,6 +1147,9 @@ run_runtime() {
     restart)   cmd_restart ;;
     status)    cmd_status "$@" ;;
     version)   cmd_version ;;
+    run)       cmd_run ;;
+    prepare)   cmd_prepare ;;
+    initialized) cmd_initialized ;;
     logs)      cmd_logs "${1:-}" ;;
     open)      cmd_open ;;
     env)       cmd_env ;;

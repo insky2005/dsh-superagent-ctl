@@ -83,7 +83,7 @@ cmd_link() {
 # ---------- 命令 ----------
 cmd_lint() {
   local file bad rc=0
-  for file in "$SA_ROOT/lib/superagent.sh" "$SA_ROOT/lib/dev.sh" "$SA_ROOT/bin/dshsactl" "$SA_ROOT/scripts/build-cli.sh" "$SA_ROOT/install.sh"; do
+  for file in "$SA_ROOT/lib/superagent.sh" "$SA_ROOT/lib/dev.sh" "$SA_ROOT/bin/dshsactl" "$SA_ROOT/scripts/build-cli.sh" "$SA_ROOT/install.sh" "$SA_ROOT/docker/docker-entrypoint.sh" "$SA_ROOT/docker/healthcheck.sh"; do
     [ -f "$file" ] || continue
     bad="$(perl -ne 'print "  $ARGV line $.: $_" if /\$[A-Za-z_][A-Za-z0-9_]*(?=[\x80-\xff])/' "$file" 2>/dev/null || true)"
     if [ -n "$bad" ]; then
@@ -136,7 +136,7 @@ tools_install() {
   else
     printf '{"private":true}\n' > "$SA_CNB_CLI_DIR/package.json"
     printf 'registry=%s\n' "$SA_NPM_REGISTRY" > "$SA_CNB_CLI_DIR/.npmrc"
-    ( cd "$SA_CNB_CLI_DIR" && pnpm add @cnbcool/cnb-cli >/dev/null 2>&1 ) || die "安装 @cnbcool/cnb-cli 失败（检查网络或代理）"
+    ( cd "$SA_CNB_CLI_DIR" && with_pnpm_store pnpm add @cnbcool/cnb-cli >/dev/null 2>&1 ) || die "安装 @cnbcool/cnb-cli 失败（检查网络或代理）"
     [ -x "$cnb" ] || die "安装后仍找不到 $cnb"
     log "CNB CLI 已安装：$("$cnb" --version 2>/dev/null | head -1)"
   fi
