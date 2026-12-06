@@ -49,7 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $installer -Start
 安装器做四件事：
 
 1. 检查 Windows 版本、`wsl.exe`、WSL2 发行版（默认挑名字以 `Ubuntu` 开头的那个）
-2. 以 root 在该发行版里装系统依赖：`curl` / `git` / `tmux` / `python3` / Node.js 22+ / pnpm
+2. 以 root 在该发行版里装系统依赖：`curl` / `git` / `tmux` / `procps`（`ps`）/ `python3` / Node.js 22+ / pnpm
 3. 以普通用户跑仓库的 `install.sh`，把 `dshsactl` 装到 `~/.local/bin`
 4. 在 `%USERPROFILE%\.local\bin\dshsactl.cmd` 生成垫片并加入**用户 PATH**，
    这样 PowerShell 里可以直接敲 `dshsactl`（命令会被转发进 WSL）
@@ -144,7 +144,7 @@ Remove-Item "$env:USERPROFILE\.local\bin\dshsactl.cmd" -ErrorAction SilentlyCont
 |---|---|
 | `wsl -l -v` 显示 VERSION=1 | `wsl --shutdown` 后 `wsl --set-version <发行版> 2` |
 | 安装器报「没有发行版」 | 管理员 PowerShell：`wsl --install -d Ubuntu`，重启后先建普通用户 |
-| `dshsactl init` 报缺 tmux/python3 | `wsl -d Ubuntu -u root -- bash -lc "apt-get update && apt-get install -y tmux python3"` |
+| `dshsactl init` 报缺 tmux / python3 / ps | `wsl -d Ubuntu -u root -- bash -lc "apt-get update && apt-get install -y tmux python3 procps"` |
 | Node 版本不够 | `wsl` 里 `node -v`；用 `DSH_SUPERAGENT_NODE_MIRROR` 换镜像后重跑安装器 |
 | npm/pnpm 下载慢 | `export DSH_SUPERAGENT_NPM_REGISTRY=https://registry.npmjs.org/`（或保持 npmmirror） |
 | WSL 里访问不了 GitHub | 在 WSL 里配代理：`export all_proxy=http://<Windows 主机IP>:7890`；Windows 的系统代理不会被 WSL2 自动继承 |

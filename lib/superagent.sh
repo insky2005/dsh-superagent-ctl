@@ -74,11 +74,16 @@ os_hint() {  # $1 = 命令名 → 当前系统上的安装提示
     return 0
   fi
   case "$(sa_os)" in
-    macos) printf 'brew install %s\n' "$cmd" ;;
+    macos)
+      case "$cmd" in
+        ps) printf 'ps 应由系统自带（/bin/ps）\n' ;;
+        *)  printf 'brew install %s\n' "$cmd" ;;
+      esac ;;
     wsl|linux)
       case "$cmd" in
         gh)   printf 'sudo apt-get install -y gh\n' ;;
         node) printf 'sudo apt-get install -y nodejs（或用 nvm install 22）\n' ;;
+        ps)   printf 'sudo apt-get install -y procps\n' ;;
         *)    printf 'sudo apt-get install -y %s\n' "$cmd" ;;
       esac ;;
     *) printf '请手动安装 %s\n' "$cmd" ;;
@@ -100,18 +105,29 @@ apt_install_quiet() {
   sudo apt-get install -y -qq "$@" >/dev/null 2>&1 || return 1
 }
 
+system_deps_missing() {
+  # 输出缺失的 apt 包名（命令名和包名不一致的在这里映射）
+  local out=""
+  have tmux    || out="$out tmux"
+  have python3 || out="$out python3"
+  have ps      || out="$out procps"
+  printf '%s' "$out"
+}
+
 ensure_system_deps() {
   # WSL/Linux 上尽量补齐 init 需要的命令；macOS 保持 brew 手动安装
   [ "$(sa_os)" = macos ] && return 0
-  local missing="" c
-  for c in tmux python3; do
-    have "$c" || missing="$missing $c"
-  done
+  local missing
+  missing="$(system_deps_missing)"
   [ -n "$missing" ] || return 0
   warn "缺系统依赖：${missing}，尝试用 apt 安装"
   # shellcheck disable=SC2086
   if apt_install_quiet $missing; then
-    log "系统依赖已安装：${missing}"
+    if [ -n "$(system_deps_missing)" ]; then
+      warn "自动安装后仍缺：$(system_deps_missing)"
+    else
+      log "系统依赖已安装：${missing}"
+    fi
   else
     warn "自动安装失败；手动执行：sudo apt-get install -y${missing}"
   fi
@@ -684,6 +700,7 @@ cmd_doctor() {
   if have git; then row "git 2.32+" "$(git --version | awk '{print $3}')" "OK"; else row "git" "-" "FAIL $(os_hint git)"; rc=1; fi
   if have python3; then row "python3 3.8+" "$(python3 -V 2>&1 | awk '{print $2}')" "OK"; else row "python3" "-" "FAIL $(os_hint python3)"; rc=1; fi
   if have tmux; then row "tmux" "$(tmux -V | awk '{print $2}')" "OK"; else row "tmux" "-" "FAIL $(os_hint tmux)"; rc=1; fi
+  if have ps; then row "ps（procps）" "$(command -v ps)" "OK"; else row "ps（procps）" "-" "FAIL $(os_hint ps)"; rc=1; fi
   if have gh; then row "GitHub CLI 2.48+" "$(gh --version | head -1 | awk '{print $3}')" "OK"; else row "gh" "-" "WARN 未装（GitHub Source 不可用）"; fi
   if dsh_bin >/dev/null 2>&1; then row "dsh CLI" "$("$(dsh_bin)" --version 2>/dev/null | tail -1)" "OK"; else row "dsh CLI" "-" "未装（dshsactl init 会装）"; fi
 
@@ -705,6 +722,7 @@ install_checks() {
   have git     || warn "缺 git：开发构建/源码同步需要；运行时装可忽略（$(os_hint git)）"
   have python3 || die "缺 python3：$(os_hint python3)"
   have tmux    || die "缺 tmux：$(os_hint tmux)"
+  have ps      || die "缺 ps（procps）：$(os_hint ps)"
   have gh      || warn "没装 gh：GitHub Source 不可用（$(os_hint gh)）"
 }
 
@@ -1001,7 +1019,11 @@ cmd_start() {
     0) log "dsh-superagent 已启动"; echo "  面板：$url"; echo "  状态：$SA_CLI status" ;;
     3) log "dsh-superagent 已启动，等待配置"; echo "  面板：$url"; echo "  打开面板完成模型和 GitHub 配置后会自动就绪" ;;
     2) log "dsh-superagent 已启动，但有组件报错"; echo "  详情：$SA_CLI status" ;;
-    *) warn "启动失败（退出码 ${rc}）"; show_last_log 20; echo "  排查：$SA_CLI doctor" ;;
+    *)
+      warn "启动失败（退出码 ${rc}）"
+      if [ -n "$out" ]; then printf '%s\n' "$out" | tail -20; fi
+      show_last_log 20
+      echo "  排查：$SA_CLI doctor" ;;
   esac
   return "$rc"
 }

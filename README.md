@@ -45,6 +45,23 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 - **运行时**：`dshsactl` 默认用 `~/.dshsa`，`make` 用仓库内 `.sa`。
   两边都有 `dsh-home/`、`versions/`、`releases/`、`artifacts/`、`toolchain/`。
 
+## 支持的系统
+
+| 系统 | 方式 | 说明 |
+|---|---|---|
+| macOS | 原生 | 需要 bash、tmux、python3、Node 22.19+/24+、pnpm |
+| Ubuntu 22.04+ / Debian 12+ | 原生 | 同上，另需 `procps`（`ps`）；`dshsactl doctor` 会逐项检查 |
+| Windows 10 2004+ / 11 | WSL2 | 用 [install.ps1](install.ps1) 自动准备依赖，见 [Windows 文档](docs/ops/windows.md) |
+| 服务器 / 容器 | Docker | 见 [Docker 部署](docs/ops/docker.md) |
+
+Ubuntu / Debian 的系统依赖：
+
+```sh
+sudo apt-get update
+sudo apt-get install -y curl git tmux procps python3 xz-utils
+corepack enable        # 提供 pnpm；也可以 npm install -g pnpm
+```
+
 ## 远程安装（使用者）
 
 ```sh

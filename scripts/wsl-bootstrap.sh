@@ -111,16 +111,27 @@ link_node_bins() {
     [ -e "$dest/bin/$b" ] || continue
     ln -sfn "$dest/bin/$b" "/usr/local/bin/$b"
   done
+  # npm 用 node 的真实路径推导全局前缀：tarball 装在 /usr/local/lib/nodejs 下时，
+  # npm -g 会把 pnpm 装进那个目录（不在 PATH 上）。显式把全局前缀钉到 /usr/local。
+  mkdir -p "$dest/etc" /usr/local/lib/node_modules
+  printf 'prefix=/usr/local\n' > "$dest/etc/npmrc"
   hash -r 2>/dev/null || true
 }
 
 ensure_pnpm() {
   have pnpm && return 0
+  local prefix
   log "安装 pnpm（npm -g，源：${NPM_REGISTRY}）"
   npm install -g pnpm --registry="$NPM_REGISTRY" --no-audit --no-fund >/dev/null 2>&1 || true
   have pnpm && return 0
+  # npm 全局前缀不在 PATH 上时，把装好的 pnpm 软链到 /usr/local/bin
+  prefix="$(npm config get prefix 2>/dev/null || true)"
+  if [ -n "$prefix" ] && [ -x "$prefix/bin/pnpm" ]; then
+    ln -sfn "$prefix/bin/pnpm" /usr/local/bin/pnpm 2>/dev/null || true
+    have pnpm && return 0
+  fi
   if have corepack; then
-    warn "npm -g 装 pnpm 失败，改用 corepack"
+    warn "npm -g 装完仍找不到 pnpm，改用 corepack"
     corepack enable >/dev/null 2>&1 || true
     corepack prepare pnpm@latest --activate >/dev/null 2>&1 || true
     have pnpm && return 0
@@ -140,7 +151,7 @@ cmd_deps() {
   fi
 
   local missing="" pkg
-  for pkg in curl ca-certificates git tmux python3 xz-utils; do
+  for pkg in curl ca-certificates git tmux procps python3 xz-utils; do
     dpkg -s "$pkg" >/dev/null 2>&1 || missing="$missing $pkg"
   done
   if [ -n "$missing" ]; then
@@ -148,7 +159,7 @@ cmd_deps() {
     # shellcheck disable=SC2086
     apt-get install -y -qq $missing >/dev/null || die "apt-get install 失败：$missing"
   else
-    log "系统依赖已就绪（curl / git / tmux / python3 / xz-utils）"
+    log "系统依赖已就绪（curl / git / tmux / procps / python3 / xz-utils）"
   fi
 
   if node_version_ok; then

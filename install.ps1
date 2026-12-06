@@ -6,7 +6,7 @@
 .DESCRIPTION
   Windows 上没有 bash / tmux，本项目的运行时跑在 WSL2（Ubuntu）里。这个脚本：
     1. 检查 wsl.exe 与 WSL2 发行版
-    2. 以 root 在发行版里装系统依赖（curl / git / tmux / python3 / Node.js / pnpm）
+    2. 以 root 在发行版里装系统依赖（curl / git / tmux / procps / python3 / Node.js / pnpm）
     3. 以普通用户跑 install.sh，把 dshsactl 装到 ~/.local/bin
     4. 可选 -Start：立刻 init + start，并用 Windows 浏览器打开面板
     5. 生成 dshsactl.cmd 垫片（转发进 WSL），并把它的目录加进用户 PATH
@@ -229,7 +229,7 @@ function Invoke-Bootstrap {
   }
 }
 
-Write-Step '准备系统依赖：curl / git / tmux / python3 / Node.js / pnpm'
+Write-Step '准备系统依赖：curl / git / tmux / procps / python3 / Node.js / pnpm'
 Write-Warn '首次安装会下载 Node 与 pnpm，国内网络可能需要几分钟'
 Invoke-Bootstrap -Phase 'deps'
 

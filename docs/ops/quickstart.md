@@ -7,6 +7,25 @@
 - 开发机：`make ...`，运行时根是仓库内 `.sa`
 - 其他人员：`./bin/dshsactl ...`，运行时根是 `~/.dshsa`
 
+## 系统依赖（Ubuntu / Debian）
+
+`dshsactl` 本身只需要 bash + curl；初始化、启停还依赖 Node.js 与几个系统命令：
+
+```sh
+sudo apt-get update
+sudo apt-get install -y curl git tmux procps python3 xz-utils
+```
+
+| 依赖 | 用途 |
+|---|---|
+| Node.js 22.19+ 或 24+ | 跑 dsh CLI 与 bundle（`dshsactl init` 不会替你装 Node） |
+| pnpm | `corepack enable`（或 `npm install -g pnpm`） |
+| tmux | 后台跑服务；`dshsactl` 用专用 socket，不干扰你已有的会话 |
+| procps（`ps`） | bundle 用 `ps` 判断进程状态；debian-slim 这类最小镜像默认没有，缺了 start 只会报 `[Errno 2] ... 'ps'` |
+| python3 | 解析 profile 配置、调用 bundle 的启动脚本 |
+
+`dshsactl doctor` 会逐项检查；`init` 在 WSL/Linux 上会尝试用免密 sudo 自动补 tmux / procps / python3。
+
 下面以开发命令 `make` 为例；`dshsactl` 的安装/启动/升级命令相同，只是不带开发子命令。
 
 运行时 CLI 是单文件：`make cli` 生成 `dist/dshsactl`，`make install-cli PREFIX=$HOME/.local`
