@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DSH SuperAgent — 说一句需求，剩下的交给它</title>
+  <meta name="description" content="团队里的主动式编码助手。在钉钉、飞书或 GitHub 里 @ 一下，说清楚要改什么；它自己完成，把代码改动、结论或问题送回原来的对话。">
+  <meta name="keywords" content="DSH SuperAgent, 编码助手, 团队协作, 钉钉, 飞书, GitHub, 代码审查, 自动化">
+  <meta name="author" content="dsh-superagent contributors">
+  <meta name="theme-color" content="#070a12">
+  <link rel="canonical" href="https://dshsactl.mocampus.cn/">
+  <link rel="icon" href="./assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/img/favicon.svg">
+  <link rel="stylesheet" href="./assets/css/styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DSH SuperAgent">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="DSH SuperAgent — 说一句需求，剩下的交给它">
+  <meta property="og:description" content="团队里的主动式编码助手。在对话里 @ 一下，它把请求推进成可评审的结果，再回到原处找你。">
+  <meta property="og:url" content="https://dshsactl.mocampus.cn/">
+  <meta property="og:image" content="https://dshsactl.mocampus.cn/assets/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="DSH SuperAgent 产品主页">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DSH SuperAgent — 说一句需求，剩下的交给它">
+  <meta name="twitter:description" content="团队里的主动式编码助手。在对话里 @ 一下，它把请求推进成可评审的结果，再回到原处找你。">
+  <meta name="twitter:image" content="https://dshsactl.mocampus.cn/assets/img/og.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "DSH SuperAgent",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS, Linux, Windows (WSL2), Docker",
+    "url": "https://dshsactl.mocampus.cn/",
+    "downloadUrl": "https://github.com/insky2005/dsh-superagent-ctl/releases/latest",
+    "license": "https://opensource.org/licenses/MIT",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+    "description": "团队里的主动式编码助手：在钉钉、飞书或 GitHub 里接收请求，独立完成，把结果送回原对话。"
+  }
+  </script>
+  <script>
+    document.documentElement.classList.add('has-js');
+    window.addEventListener('load', function () {
+      if (!window.__dsaReady) document.documentElement.classList.remove('has-js');
+    });
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 2.87-.39c.97 0 1.95.13 2.87.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="14 6 20 12 14 18"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></symbol>
+  </svg>
+
+  <header class="site-header" id="top">
+    <div class="nav-shell">
+      <a class="brand" href="#top" aria-label="DSH SuperAgent 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#brand-grad)"/><path d="M16 6.5l2.35 7.15L25.5 16l-7.15 2.35L16 25.5l-2.35-7.15L6.5 16l7.15-2.35z" fill="#fff"/><defs><linearGradient id="brand-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#5B7BFF"/><stop offset="1" stop-color="#28D3C4"/></linearGradient></defs></svg>
+        </span>
+        <span class="brand-name">DSH <b>SuperAgent</b></span>
+      </a>
+
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="#why">为什么</a>
+        <a href="#usecases">场景</a>
+        <a href="#how">怎么用</a>
+        <a href="#panel">面板</a>
+        <a href="#trust">安全</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="nav-gh" href="https://github.com/insky2005/dsh-superagent-ctl" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="btn btn-primary btn-sm" href="#start">开始使用</a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="展开导航菜单">
+          <svg class="icon icon-menu" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-bg" aria-hidden="true">
+        <div class="hero-grid"></div>
+        <div class="glow glow-a"></div>
+        <div class="glow glow-b"></div>
+        <div class="glow glow-c"></div>
+      </div>
+
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow reveal">
+            <span class="live-dot" aria-hidden="true"></span>
+            团队里的主动式编码助手
+          </p>
+          <h1 id="hero-title" class="reveal">
+            说一句需求，<br>
+            <span class="grad-text">剩下的交给它。</span>
+          </h1>
+          <p class="hero-sub reveal">在钉钉群、飞书或 GitHub 里 @ 它，说清楚要改什么。它会先确认，再自己动手，最后把代码改动、<span class="nowrap">结论</span>或一个具体问题送回原来的对话。你不需要<span class="nowrap">切换工具</span>，也不需要盯着进度。</p>
+
+          <div class="hero-cta reveal">
+            <a class="btn btn-primary" href="#start">
+              开始使用
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="#usecases">
+              <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>
+              看看它能做什么
+            </a>
+          </div>
+
+          <div class="hero-proof reveal">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>不用装新工具</span>
+            <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>只回应指定的人</span>
+            <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>结果可评审</span>
+            <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>随时可暂停</span>
+          </div>
+        </div>
+
+        <div class="hero-visual reveal" aria-label="在群聊里使用 SuperAgent 的示意">
+          <div class="chat-window" role="img" aria-label="群聊示意：同事请 SuperAgent 排查登录回调超时，它确认后在后台处理，最后带着修复和 PR 回到群里">
+            <div class="chat-head">
+              <div class="chat-title">
+                <span class="chat-group" aria-hidden="true">#</span>
+                <div><b>AI 研发群</b><span>5 位成员 · SuperAgent 在线</span></div>
+              </div>
+              <span class="chat-live"><i aria-hidden="true"></i>在线</span>
+            </div>
+            <div class="chat-body">
+              <p class="chat-day">今天 10:24</p>
+
+              <div class="msg">
+                <span class="avatar avatar-user" aria-hidden="true">周</span>
+                <div class="msg-main">
+                  <p class="msg-meta"><b>小周</b><span>10:24</span></p>
+                  <div class="msg-bubble">@SuperAgent 登录回调偶尔超时，帮忙查下原因？</div>
+                </div>
+              </div>
+
+              <div class="msg msg-agent">
+                <span class="avatar avatar-agent" aria-hidden="true">S</span>
+                <div class="msg-main">
+                  <p class="msg-meta"><b>SuperAgent</b><span class="agent-tag">助手</span><span>10:24</span></p>
+                  <div class="msg-bubble">收到。我先复现并定位，有结果回来。</div>
+                </div>
+              </div>
+
+              <p class="chat-note"><span class="status-dot working" aria-hidden="true"></span>正在独立处理 · 不需要你盯着</p>
+
+              <div class="msg msg-agent">
+                <span class="avatar avatar-agent" aria-hidden="true">S</span>
+                <div class="msg-main">
+                  <p class="msg-meta"><b>SuperAgent</b><span class="agent-tag">助手</span><span>10:31</span></p>
+                  <div class="msg-bubble">
+                    已定位：弱网下回调地址超时。改动已提交，评审通过后即可合并。
+                    <div class="pr-attachment">
+                      <span class="pr-badge" aria-hidden="true"><svg class="icon"><use href="#i-branch"/></svg></span>
+                      <div class="pr-info"><b>合并请求 #128 · 修复登录回调超时</b><span>+18 −6 · 2 个文件</span></div>
+                      <span class="pill pill-amber">待评审</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="msg">
+                <span class="avatar avatar-user" aria-hidden="true">周</span>
+                <div class="msg-main">
+                  <p class="msg-meta"><b>小周</b><span>10:32</span></p>
+                  <div class="msg-bubble">收到，下午看。</div>
+                </div>
+              </div>
+            </div>
+            <div class="chat-composer" aria-hidden="true">
+              <span>@SuperAgent 说点什么…</span>
+              <span class="send-btn"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </div>
+
+          <div class="float-card float-done" aria-hidden="true">
+            <div class="pr-icon"><svg class="icon"><use href="#i-check"/></svg></div>
+            <div>
+              <p class="float-title sm">结果回到原对话</p>
+              <p class="float-foot">10:31 · 不用切换工具</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="container source-strip reveal">
+        <p class="source-label">在你们每天用的地方接活</p>
+        <ul class="source-list">
+          <li><span class="src-mark src-ding">钉</span>钉钉</li>
+          <li><span class="src-mark src-feishu">飞</span>飞书</li>
+          <li><span class="src-mark src-github"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></span>GitHub</li>
+          <li><span class="src-mark src-cnb">C</span>CNB</li>
+          <li class="source-plus"><span class="src-mark src-more">+</span>同一个助手</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section product" id="why" aria-labelledby="why-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">01 — 为什么</p>
+          <h2 id="why-title">少一次打断，多一段专注。</h2>
+          <p class="section-lead">每一次“帮我顺手改个小东西”，都要从手头的工作里切出来。SuperAgent 把这些零散请求<span class="nowrap">接走</span>：你只说清楚要什么，它负责推进到可以评审的结果。</p>
+        </div>
+
+        <div class="principle-grid">
+          <article class="principle reveal" style="--d: 0ms">
+            <span class="principle-num">01</span>
+            <div class="principle-icon"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg></div>
+            <h3>在原来的对话里说</h3>
+            <p>不用新开网页，也不用填工单。就在群里 @ 它，像 @ 一位同事，把现象、目标或验收标准说清楚。</p>
+          </article>
+          <article class="principle reveal" style="--d: 80ms">
+            <span class="principle-num">02</span>
+            <div class="principle-icon"><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg></div>
+            <h3>不用盯着进度</h3>
+            <p>它只确认一次，然后安静地做。有了结果、需要你决定或做不了时，才回来说一句。</p>
+          </article>
+          <article class="principle reveal" style="--d: 160ms">
+            <span class="principle-num">03</span>
+            <div class="principle-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></div>
+            <h3>结果留在原处</h3>
+            <p>讨论、代码改动和结论都在同一条对话里。你不在的时候，团队其他人也能接上。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section usecases" id="usecases" aria-labelledby="usecases-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">02 — 使用场景</p>
+          <h2 id="usecases-title">这些事，可以交给它。</h2>
+          <p class="section-lead">适合边界清楚、结果可评审的小任务。需要产品决策的大改版，它会在动手前停下来问你。</p>
+        </div>
+
+        <div class="usecase-grid">
+          <article class="usecase reveal">
+            <div class="usecase-head">
+              <span class="usecase-tag">修个小 Bug</span>
+              <span class="usecase-icon"><svg class="icon" aria-hidden="true"><use href="#i-branch"/></svg></span>
+            </div>
+            <p class="usecase-ask">“登录回调偶尔超时，帮忙看下？”</p>
+            <p class="usecase-result"><span>交付</span>复现问题、定位原因，提交修复和一个可评审的改动。</p>
+          </article>
+
+          <article class="usecase reveal" style="--d: 60ms">
+            <div class="usecase-head">
+              <span class="usecase-tag">补测试</span>
+              <span class="usecase-icon"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+            </div>
+            <p class="usecase-ask">“给订单取消接口补几个异常场景。”</p>
+            <p class="usecase-result"><span>交付</span>补上测试、跑通流水线，说明覆盖了哪些情况。</p>
+          </article>
+
+          <article class="usecase reveal" style="--d: 120ms">
+            <div class="usecase-head">
+              <span class="usecase-tag">写发布说明</span>
+              <span class="usecase-icon"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>
+            </div>
+            <p class="usecase-ask">“把这次发布整理成用户能看懂的更新说明。”</p>
+            <p class="usecase-result"><span>交付</span>输出一份中文草稿，标出需要你确认的地方。</p>
+          </article>
+
+          <article class="usecase reveal">
+            <div class="usecase-head">
+              <span class="usecase-tag">做代码调研</span>
+              <span class="usecase-icon"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></span>
+            </div>
+            <p class="usecase-ask">“我们现在的登录流程是怎么走的？”</p>
+            <p class="usecase-result"><span>交付</span>画出调用链，列出关键文件和潜在风险。</p>
+          </article>
+
+          <article class="usecase reveal" style="--d: 60ms">
+            <div class="usecase-head">
+              <span class="usecase-tag">升级依赖</span>
+              <span class="usecase-icon"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></span>
+            </div>
+            <p class="usecase-ask">“把这个库升到最新小版本，跑一遍测试。”</p>
+            <p class="usecase-result"><span>交付</span>改依赖、修兼容问题，给出一个合并请求。</p>
+          </article>
+
+          <article class="usecase reveal" style="--d: 120ms">
+            <div class="usecase-head">
+              <span class="usecase-tag">改文档</span>
+              <span class="usecase-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span>
+            </div>
+            <p class="usecase-ask">“把安装文档里的旧命令都更新掉。”</p>
+            <p class="usecase-result"><span>交付</span>批量更新，并把拿不准的地方列成问题。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section how" id="how" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head centered reveal">
+          <p class="eyebrow">03 — 怎么用</p>
+          <h2 id="how-title">像给同事派活一样。</h2>
+          <p class="section-lead">不需要记住命令，也不需要学一套新流程。</p>
+        </div>
+
+        <ol class="flow flow-3">
+          <li class="flow-step reveal" style="--d: 0ms">
+            <div class="flow-node"><span>1</span></div>
+            <div class="flow-card">
+              <p class="flow-kicker">说需求</p>
+              <h3>说清楚要什么</h3>
+              <p>在群里 @ 它，或在问题单、合并请求下写一句需求。带上目标和验收标准，结果会更准。</p>
+            </div>
+          </li>
+          <li class="flow-step reveal" style="--d: 100ms">
+            <div class="flow-node"><span>2</span></div>
+            <div class="flow-card">
+              <p class="flow-kicker">它接手</p>
+              <h3>它确认，然后自己去做</h3>
+              <p>只回一句“我准备怎么做”，然后在自己的工作环境里推进；不会在群里刷进度。</p>
+            </div>
+          </li>
+          <li class="flow-step reveal" style="--d: 200ms">
+            <div class="flow-node"><span>3</span></div>
+            <div class="flow-card">
+              <p class="flow-kicker">收结果</p>
+              <h3>回到原处交付</h3>
+              <p>一个可评审的改动、一份结论，或一个必须由你回答的问题。都在原来的对话里。</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="flow-note reveal">
+          <svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>
+          <p>需求不清楚时，它只会问一个具体问题，而不是丢给你一份长报告。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section panel-section" id="panel" aria-labelledby="panel-title">
+      <div class="container panel-grid">
+        <div class="panel-copy reveal">
+          <p class="eyebrow">04 — 面板</p>
+          <h2 id="panel-title">你只会看到，<br>需要你处理的事。</h2>
+          <p class="section-lead">面板不要求你每天打开。等待你决定的事排在最前，其次是正在做的工作，最后才是已经完成的结果。</p>
+          <ul class="check-list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>哪些结果在等你评审</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>哪些请求正在做</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>每条请求来自哪个群或代码库</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>在手机和电脑上都能打开</li>
+          </ul>
+          <a class="text-link" href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/README.md" target="_blank" rel="noopener noreferrer">
+            了解使用方式
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+          </a>
+        </div>
+
+        <div class="panel-visual reveal" role="img" aria-label="SuperAgent 面板示意：请求按等待你处理、执行中、已完成排列">
+          <div class="app-window">
+            <div class="app-titlebar">
+              <span class="t-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="app-url">团队工作台</span>
+              <span class="app-badge">在线</span>
+            </div>
+            <div class="app-body">
+              <aside class="app-side">
+                <div class="app-brand">
+                  <span class="mini-mark" aria-hidden="true">✦</span>
+                  <span>SuperAgent</span>
+                </div>
+                <nav class="app-nav" aria-label="面板示意导航">
+                  <span class="app-nav-item">概览</span>
+                  <span class="app-nav-item active">请求 <b>3</b></span>
+                  <span class="app-nav-item">设置</span>
+                  <span class="app-nav-item">连接</span>
+                </nav>
+                <div class="app-health">
+                  <p class="app-health-title">连接</p>
+                  <p><span class="status-dot done"></span> 钉钉</p>
+                  <p><span class="status-dot done"></span> GitHub</p>
+                  <p><span class="status-dot done"></span> 飞书</p>
+                </div>
+              </aside>
+              <div class="app-main">
+                <div class="app-head">
+                  <div>
+                    <p class="app-kicker">请求</p>
+                    <p class="app-title">需要你处理 <span>3</span></p>
+                  </div>
+                  <span class="app-filter">全部来源</span>
+                </div>
+                <div class="ticket-list">
+                  <div class="ticket">
+                    <span class="ticket-src src-ding">钉</span>
+                    <div class="ticket-body">
+                      <p class="ticket-title">登录回调超时修复</p>
+                      <p class="ticket-meta">钉钉 · 群 AI 研发 · 2 分钟前</p>
+                    </div>
+                    <span class="pill pill-amber">等待评审</span>
+                  </div>
+                  <div class="ticket">
+                    <span class="ticket-src src-github"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></span>
+                    <div class="ticket-body">
+                      <p class="ticket-title">补订单取消的异常测试</p>
+                      <p class="ticket-meta">GitHub · 问题单 #42 · 正在做</p>
+                      <div class="mini-progress"><span></span></div>
+                    </div>
+                    <span class="pill pill-blue">进行中</span>
+                  </div>
+                  <div class="ticket">
+                    <span class="ticket-src src-feishu">飞</span>
+                    <div class="ticket-body">
+                      <p class="ticket-title">整理 12 月发布说明</p>
+                      <p class="ticket-meta">飞书 · 产品群 · 8 分钟前</p>
+                    </div>
+                    <span class="pill pill-violet">需要确认</span>
+                  </div>
+                  <div class="ticket ticket-done">
+                    <span class="ticket-src src-cnb">C</span>
+                    <div class="ticket-body">
+                      <p class="ticket-title">升级日志库小版本</p>
+                      <p class="ticket-meta">CNB · 已交付 · 12 分钟前</p>
+                    </div>
+                    <span class="pill pill-green">已完成</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="panel-glow" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section safety" id="trust" aria-labelledby="trust-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">05 — 安全与边界</p>
+          <h2 id="trust-title">它能做什么，由你们决定。</h2>
+          <p class="section-lead">不是所有消息都会自动接单。谁可以派活、哪些群可以接、要不要直接改代码，都由团队自己设置。</p>
+        </div>
+
+        <div class="trust-grid">
+          <article class="trust-card reveal">
+            <div class="trust-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></div>
+            <h3>只回应指定的人</h3>
+            <p>名单外的人发消息，它只记录，不行动。可以按人、按群分别放开。</p>
+          </article>
+          <article class="trust-card reveal" style="--d: 60ms">
+            <div class="trust-icon"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></div>
+            <h3>默认先观察</h3>
+            <p>新接入时先只记录“它会怎么做”。确认符合预期，再放开自动接单。</p>
+          </article>
+          <article class="trust-card reveal" style="--d: 120ms">
+            <div class="trust-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></div>
+            <h3>随时可以停</h3>
+            <p>一句“停止”，或在面板里暂停。它不会绕过规则继续做。</p>
+          </article>
+          <article class="trust-card reveal" style="--d: 180ms">
+            <div class="trust-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></div>
+            <h3>数据在你们手里</h3>
+            <p>部署在你们自己的服务器上，对话、配置和凭据由你们保管。调用模型时，只会带上完成任务所需的代码和上下文。</p>
+          </article>
+        </div>
+
+        <div class="trust-quote reveal">
+          <svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>
+          <p>它用你们每天都能看到的账号评论、提交改动、发消息。每一句话都在消耗同事的注意力，所以它只在有人必须行动、或能用到结果时开口。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section fit" id="fit" aria-labelledby="fit-title">
+      <div class="container">
+        <div class="section-head centered reveal">
+          <p class="eyebrow">06 — 适合谁</p>
+          <h2 id="fit-title">适合这样的团队。</h2>
+          <p class="section-lead">它不是万能助手。边界清楚、结果可评审的小任务，最适合交给它。</p>
+        </div>
+
+        <div class="fit-grid">
+          <article class="fit-card fit-yes reveal">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>会喜欢它，如果你们…</h3>
+            <ul>
+              <li>是 5–50 人的研发团队，协作靠钉钉、飞书或 GitHub</li>
+              <li>每天都有“顺手改一下”的零散请求</li>
+              <li>有人愿意评审结果，也愿意维护准入名单</li>
+              <li>希望每件事都有出处、有结果、能找到人</li>
+            </ul>
+          </article>
+          <article class="fit-card fit-no reveal" style="--d: 80ms">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>可能不适合，如果你们…</h3>
+            <ul>
+              <li>想靠它批量生成改动、冲数量</li>
+              <li>需要产品方向决策的大改版</li>
+              <li>没人看结果，也没人维护规则</li>
+              <li>希望它替团队承担对外沟通的责任</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="fit-note reveal">把它当成一位需要明确指令、也需要被评审的同事。</p>
+      </div>
+    </section>
+
+    <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <div class="container faq-grid">
+        <div class="section-head reveal">
+          <p class="eyebrow">07 — 常见问题</p>
+          <h2 id="faq-title">开始之前，<br>你可能想知道。</h2>
+          <p class="section-lead">还有问题？在 GitHub 上提交一个问题，或把这条页面发给团队管理员。</p>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/insky2005/dsh-superagent-ctl/issues" target="_blank" rel="noopener noreferrer">
+            去提问题
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+          </a>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item reveal">
+            <summary>
+              <span>我需要会写代码吗？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>不需要。你只要说清楚现象、目标或验收标准；代码改动由它完成，最终仍建议由懂这块的人评审。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>它会不会乱改代码？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>它只做被允许的范围，结果以可评审的改动呈现。新接入时默认先只观察，确认行为符合预期后再放开自动接单。随时可以暂停。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>怎么知道它做完了？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>它会回到发起请求的那条对话里说明结果；面板里也能看到“等待你处理 / 正在做 / 已完成”。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>可以在哪些地方找它？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>钉钉群和私聊、飞书、GitHub 的问题单与合并请求评论、CNB。具体开通哪些入口，由团队管理员配置。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>它和 Copilot / Cursor 有什么不同？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>Copilot 和 Cursor 坐在你的编辑器里，帮你写下一行；SuperAgent 接走一整条请求，自己推进到一个可评审的结果，再回到对话里找你。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>能处理多大的任务？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>边界清楚的小任务最合适。需要设计决策或会牵动多个模块的大改版，它会在动手前停下来，把具体问题交给人。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>数据安全吗？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>它运行在你们自己的服务器上，数据库、对话和凭据由你们保管。调用模型时，会发送完成任务所需的代码和上下文；这部分取决于你们选择的模型服务。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>收费吗？是官方产品吗？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>开源、自托管，MIT 许可；成本主要是模型调用和服务器。它是团队内部长出来的研究原型，不是 DeepSeek 官方产品。</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section start" id="start" aria-labelledby="start-title">
+      <div class="container">
+        <div class="start-panel reveal">
+          <div class="start-copy">
+            <p class="eyebrow">08 — 开始使用</p>
+            <h2 id="start-title">从下一件小事开始。</h2>
+            <p>开通一次，之后就在你们每天用的对话里 <span class="nowrap">@ 它</span>。剩下的，交给它。</p>
+            <div class="start-actions">
+              <a class="btn btn-primary" href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/README.md" target="_blank" rel="noopener noreferrer">
+                查看完整文档
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+              </a>
+              <a class="btn btn-ghost" href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/ops/quickstart.md" target="_blank" rel="noopener noreferrer">
+                管理员：部署说明
+              </a>
+            </div>
+            <p class="start-hint">研究原型 · 可部署在团队自己的服务器上</p>
+          </div>
+
+          <ol class="start-steps">
+            <li>
+              <span class="start-num">1</span>
+              <div><h3>管理员开通</h3><p>在团队服务器或本机部署一次，选择要接入的钉钉、飞书或 GitHub。</p></div>
+            </li>
+            <li>
+              <span class="start-num">2</span>
+              <div><h3>绑定群和代码库</h3><p>在面板里扫码或授权，把可以派活的人加进名单。</p></div>
+            </li>
+            <li>
+              <span class="start-num">3</span>
+              <div><h3>在对话里 @ 它</h3><p>说清楚要改什么。结果会回到原处，不需要你盯着。</p></div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="DSH SuperAgent 首页">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#brand-grad-f)"/><path d="M16 6.5l2.35 7.15L25.5 16l-7.15 2.35L16 25.5l-2.35-7.15L6.5 16l7.15-2.35z" fill="#fff"/><defs><linearGradient id="brand-grad-f" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#5B7BFF"/><stop offset="1" stop-color="#28D3C4"/></linearGradient></defs></svg>
+          </span>
+          <span class="brand-name">DSH <b>SuperAgent</b></span>
+        </a>
+        <p>团队里的主动式编码助手。<br>说清楚要什么，它把结果带回来。</p>
+        <p class="footer-domain">dshsactl.mocampus.cn</p>
+      </div>
+
+      <div class="footer-col">
+        <h3>产品</h3>
+        <a href="#why">为什么</a>
+        <a href="#usecases">使用场景</a>
+        <a href="#how">怎么用</a>
+        <a href="#trust">安全与边界</a>
+      </div>
+      <div class="footer-col">
+        <h3>使用</h3>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/README.md" target="_blank" rel="noopener noreferrer">文档索引</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/guides/dingtalk-quickstart.md" target="_blank" rel="noopener noreferrer">钉钉接入</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/ops/quickstart.md" target="_blank" rel="noopener noreferrer">管理员部署</a>
+        <a href="#faq">常见问题</a>
+      </div>
+      <div class="footer-col">
+        <h3>项目</h3>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl" target="_blank" rel="noopener noreferrer">GitHub 项目</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/releases/latest" target="_blank" rel="noopener noreferrer">最新发布</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
+        <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener noreferrer">MIT License</a>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>© <span id="year">2026</span> dsh-superagent contributors · 研究原型，非 DeepSeek 官方产品</p>
+      <p class="footer-build">Static site · GitHub Pages</p>
+    </div>
+  </footer>
+
+  <script src="./assets/js/main.js" defer></script>
+</body>
+</html>
