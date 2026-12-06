@@ -52,6 +52,110 @@ with_pnpm_store() {
   fi
 }
 
+# ---------- 平台 ----------
+sa_os() {
+  # macos / linux / wsl / unknown；WSL 里要额外处理浏览器打开方式
+  case "$(uname -s)" in
+    Darwin) printf 'macos\n' ;;
+    Linux)
+      if [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null; then
+        printf 'wsl\n'
+      else
+        printf 'linux\n'
+      fi ;;
+    *) printf 'unknown\n' ;;
+  esac
+}
+
+os_hint() {  # $1 = 命令名 → 当前系统上的安装提示
+  local cmd="$1"
+  if [ "$cmd" = pnpm ]; then
+    printf 'corepack enable（或 npm install -g pnpm）\n'
+    return 0
+  fi
+  case "$(sa_os)" in
+    macos) printf 'brew install %s\n' "$cmd" ;;
+    wsl|linux)
+      case "$cmd" in
+        gh)   printf 'sudo apt-get install -y gh\n' ;;
+        node) printf 'sudo apt-get install -y nodejs（或用 nvm install 22）\n' ;;
+        *)    printf 'sudo apt-get install -y %s\n' "$cmd" ;;
+      esac ;;
+    *) printf '请手动安装 %s\n' "$cmd" ;;
+  esac
+}
+
+# Debian/Ubuntu 上自动补依赖：只在能免密 sudo 时尝试，失败交回给用户
+apt_install_quiet() {
+  [ "$(sa_os)" = macos ] && return 1
+  have apt-get || return 1
+  if [ "$(id -u)" = 0 ]; then
+    apt-get update -qq >/dev/null 2>&1 || return 1
+    apt-get install -y -qq "$@" >/dev/null 2>&1 || return 1
+    return 0
+  fi
+  have sudo || return 1
+  sudo -n true >/dev/null 2>&1 || return 1
+  sudo apt-get update -qq >/dev/null 2>&1 || return 1
+  sudo apt-get install -y -qq "$@" >/dev/null 2>&1 || return 1
+}
+
+ensure_system_deps() {
+  # WSL/Linux 上尽量补齐 init 需要的命令；macOS 保持 brew 手动安装
+  [ "$(sa_os)" = macos ] && return 0
+  local missing="" c
+  for c in tmux python3; do
+    have "$c" || missing="$missing $c"
+  done
+  [ -n "$missing" ] || return 0
+  warn "缺系统依赖：${missing}，尝试用 apt 安装"
+  # shellcheck disable=SC2086
+  if apt_install_quiet $missing; then
+    log "系统依赖已安装：${missing}"
+  else
+    warn "自动安装失败；手动执行：sudo apt-get install -y${missing}"
+  fi
+}
+
+ensure_pnpm() {
+  have pnpm && return 0
+  [ "$(sa_os)" = macos ] && return 1
+  warn "没找到 pnpm，尝试 corepack / npm 安装"
+  if have corepack; then corepack enable >/dev/null 2>&1 || true; fi
+  have pnpm && return 0
+  if have npm; then
+    npm install -g pnpm --registry="$SA_NPM_REGISTRY" --no-audit --no-fund >/dev/null 2>&1 || true
+  fi
+  have pnpm
+}
+
+open_url() {  # $1 = url；成功返回 0
+  local url="$1"
+  case "$(sa_os)" in
+    macos)
+      have open && open "$url" ;;
+    wsl)
+      if have wslview; then wslview "$url"
+      elif have explorer.exe; then
+        # explorer.exe 成功打开也常返回 1，不能拿退出码判断
+        explorer.exe "$url" >/dev/null 2>&1 || true
+      elif have cmd.exe; then
+        cmd.exe /c start "" "$url" >/dev/null 2>&1 || true
+      else return 1; fi ;;
+    linux)
+      if have xdg-open; then xdg-open "$url" >/dev/null 2>&1
+      else return 1; fi ;;
+    *) return 1 ;;
+  esac
+}
+
+file_stat() {  # $1 = file → "权限 大小"
+  case "$(sa_os)" in
+    macos) stat -f '%Sp %z bytes' "$1" 2>/dev/null ;;
+    *)     stat -c '%A %s bytes' "$1" 2>/dev/null ;;
+  esac
+}
+
 # ---------- 端口 ----------
 port_free() {  # $1 = port
   ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
@@ -94,7 +198,7 @@ ensure_node() {
       export PATH="$d:$PATH"; return 0
     fi
   done
-  die "需要 Node.js 22.19+ 或 24+（当前：$(node -v 2>/dev/null || echo 未安装)）"
+  die "需要 Node.js 22.19+ 或 24+（当前：$(node -v 2>/dev/null || echo 未安装)）；$(os_hint node)"
 }
 
 dsh_bin() {
@@ -164,7 +268,7 @@ find_real_tmux() {
 ensure_tmux_shim() {
   # 让仓库脚本里的 tmux 走专用 socket：环境变量一定传得进 pane，也不打扰你已有的 tmux 会话
   local real
-  real="$(find_real_tmux)" || die "缺 tmux：brew install tmux"
+  real="$(find_real_tmux)" || die "缺 tmux：$(os_hint tmux)"
   mkdir -p "$SA_STATE/bin"
   cat > "$SA_STATE/bin/tmux" <<EOF
 #!/bin/sh
@@ -569,11 +673,17 @@ cmd_doctor() {
   printf '%-24s %-14s %s\n' "------------------------" "--------------" "------"
   row() { printf '%-24s %-14s %s\n' "$1" "$2" "$3"; }
 
-  if node_ok; then row "Node.js 22.19+/24+" "$(node -v)" "OK"; else row "Node.js 22.19+/24+" "$(node -v 2>/dev/null || echo -)" "FAIL"; rc=1; fi
-  if have pnpm; then row "pnpm" "$(pnpm -v)" "OK"; else row "pnpm" "-" "FAIL corepack enable"; rc=1; fi
-  if have git; then row "git 2.32+" "$(git --version | awk '{print $3}')" "OK"; else row "git" "-" "FAIL"; rc=1; fi
-  if have python3; then row "python3 3.8+" "$(python3 -V 2>&1 | awk '{print $2}')" "OK"; else row "python3" "-" "FAIL"; rc=1; fi
-  if have tmux; then row "tmux" "$(tmux -V | awk '{print $2}')" "OK"; else row "tmux" "-" "FAIL brew install tmux"; rc=1; fi
+  case "$(sa_os)" in
+    macos)   row "运行环境" "macOS" "OK" ;;
+    wsl)     row "运行环境" "WSL2" "OK 面板用 Windows 浏览器开 localhost" ;;
+    linux)   row "运行环境" "Linux" "OK" ;;
+    *)       row "运行环境" "$(uname -s)" "未知平台" ;;
+  esac
+  if node_ok; then row "Node.js 22.19+/24+" "$(node -v)" "OK"; else row "Node.js 22.19+/24+" "$(node -v 2>/dev/null || echo -)" "FAIL $(os_hint node)"; rc=1; fi
+  if have pnpm; then row "pnpm" "$(pnpm -v)" "OK"; else row "pnpm" "-" "FAIL $(os_hint pnpm)"; rc=1; fi
+  if have git; then row "git 2.32+" "$(git --version | awk '{print $3}')" "OK"; else row "git" "-" "FAIL $(os_hint git)"; rc=1; fi
+  if have python3; then row "python3 3.8+" "$(python3 -V 2>&1 | awk '{print $2}')" "OK"; else row "python3" "-" "FAIL $(os_hint python3)"; rc=1; fi
+  if have tmux; then row "tmux" "$(tmux -V | awk '{print $2}')" "OK"; else row "tmux" "-" "FAIL $(os_hint tmux)"; rc=1; fi
   if have gh; then row "GitHub CLI 2.48+" "$(gh --version | head -1 | awk '{print $3}')" "OK"; else row "gh" "-" "WARN 未装（GitHub Source 不可用）"; fi
   if dsh_bin >/dev/null 2>&1; then row "dsh CLI" "$("$(dsh_bin)" --version 2>/dev/null | tail -1)" "OK"; else row "dsh CLI" "-" "未装（dshsactl init 会装）"; fi
 
@@ -590,11 +700,12 @@ cmd_doctor() {
 
 install_checks() {
   ensure_node
-  have pnpm    || die "缺 pnpm：nvm use 22.23.2 && corepack enable"
-  have git     || warn "缺 git：开发构建/源码同步需要；运行时装可忽略"
-  have python3 || die "缺 python3"
-  have tmux    || die "缺 tmux：brew install tmux"
-  have gh      || warn "没装 gh：GitHub Source 不可用（需要时 brew install gh）"
+  ensure_system_deps
+  ensure_pnpm  || die "缺 pnpm：$(os_hint pnpm)"
+  have git     || warn "缺 git：开发构建/源码同步需要；运行时装可忽略（$(os_hint git)）"
+  have python3 || die "缺 python3：$(os_hint python3)"
+  have tmux    || die "缺 tmux：$(os_hint tmux)"
+  have gh      || warn "没装 gh：GitHub Source 不可用（$(os_hint gh)）"
 }
 
 install_gh_tool() {
@@ -612,7 +723,7 @@ install_gh_tool() {
   tag="$(curl -fsSL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors https://api.github.com/repos/cli/cli/releases/latest 2>/dev/null \
     | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -1)"
   if [ -z "$tag" ]; then
-    warn "无法查询 gh 最新版本；可手动安装：brew install gh"
+    warn "无法查询 gh 最新版本；可手动安装：$(os_hint gh)"
     return 1
   fi
   ver="$tag"
@@ -656,7 +767,7 @@ ensure_github_tool() {
   real="$(command -v gh || true)"
   if [ -z "$real" ]; then
     if ! install_gh_tool; then
-      warn "GitHub 来源需要 gh：brew install gh，装好后重跑 $SA_CLI init"
+      warn "GitHub 来源需要 gh：$(os_hint gh)，装好后重跑 $SA_CLI init"
       return 0
     fi
     real="$SA_TOOLS/gh"
@@ -987,8 +1098,11 @@ cmd_open() {
     url="$DSH_SUPERAGENT_URL"
     warn "日志里没找到 token（服务没跑过？）；先 $SA_CLI start"
   fi
-  open "$url"
-  log "打开 $url"
+  if open_url "$url"; then
+    log "打开 $url"
+  else
+    warn "没法自动打开浏览器，手动访问：$url"
+  fi
 }
 
 cmd_env() {
@@ -1010,7 +1124,7 @@ cmd_creds() {
   local dst="$SA_HOME/.credentials.yaml"
   echo "凭据文件：$dst"
   if [ -f "$dst" ]; then
-    echo "  状态：已存在  $(stat -f '%Sp %z bytes' "$dst" 2>/dev/null || true)"
+    echo "  状态：已存在  $(file_stat "$dst" || true)"
     if grep -q '^  DEEPSEEK_API_KEY:' "$dst" 2>/dev/null; then
       echo "  注意：文件里已有 DEEPSEEK_API_KEY，它会盖住同名的环境变量"
     fi

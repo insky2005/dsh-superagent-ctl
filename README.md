@@ -28,7 +28,9 @@ Makefile 负责开发目标，并把运行时根固定在仓库内 `.sa`。
 ├── lib/superagent.sh          # 运行时实现（进入 dist）
 ├── lib/dev.sh                 # 开发命令实现（不进 dist）
 ├── scripts/build-cli.sh       # 生成单文件 dshsactl
+├── scripts/wsl-bootstrap.sh   # Windows/WSL2 引导（装依赖 + 调 install.sh）
 ├── install.sh                 # 远程安装器（curl | bash）
+├── install.ps1                # Windows 安装器（PowerShell → WSL2）
 ├── Dockerfile                 # 预安装镜像（构建期 init）
 ├── docker/                    # 容器入口 / 健康检查
 ├── .github/workflows/release.yml  # tag 触发：构建并上传 Releases
@@ -67,6 +69,24 @@ curl -fsSL --http1.1 --retry 5 --retry-all-errors https://github.com/insky2005/d
 dshsactl init          # 默认拉取 GitHub Releases 里的最新发布件
 dshsactl start
 ```
+
+## Windows（WSL2）
+
+Windows 没有 bash / tmux，运行时完整跑在 **WSL2（Ubuntu）** 里。在 PowerShell 里一条命令装好
+系统依赖（Node、pnpm、tmux、python3）+ `dshsactl`，并在 Windows 侧生成 `dshsactl` 垫片：
+
+```powershell
+$installer = Join-Path $env:TEMP 'install-dshsa.ps1'
+irm https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.ps1 -OutFile $installer
+powershell -NoProfile -ExecutionPolicy Bypass -File $installer -Start
+```
+
+- 不带 `-Start` 时只装 CLI，之后再 `dshsactl init` / `start`
+- 面板地址：Windows 浏览器开 `http://localhost:3082`，`dshsactl open` 会自动带 token
+- 前置条件、参数、开机自启与排障见 [Windows（WSL2）安装与运行](docs/ops/windows.md)
+- 原生 Windows（cmd / Git Bash）不支持；容器方式见 [Docker 部署](docs/ops/docker.md)
+
+## 自定义安装位置
 
 安装器只装运行时 CLI（默认 `~/.local/bin/dshsactl`），不会装开发命令；
 运行时根默认 `~/.dshsa`。自定义位置：

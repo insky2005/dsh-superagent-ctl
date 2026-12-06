@@ -8,6 +8,9 @@
 #   ... | bash -s -- --prefix /opt/dshsa
 #
 # 这个脚本不碰 ~/.dsh，也不安装开发命令（release/link/build）。
+#
+# Windows 用户不要直接跑本脚本：先在 PowerShell 里跑 install.ps1，
+# 它会准备好 WSL2 的依赖再在本脚本里安装（见 docs/ops/windows.md）。
 set -euo pipefail
 
 REPO="${DSH_SUPERAGENT_REPO:-https://github.com/insky2005/dsh-superagent-ctl}"
@@ -20,6 +23,8 @@ ARCHIVE=""
 usage() {
   cat <<'EOF'
 用法：install.sh [选项]
+
+  Windows 请用 install.ps1（在 WSL2 里调用本脚本），直接在这里跑也只在 WSL 内有效。
 
   --prefix <dir>        安装目录，默认 ~/.local（CLI 到 <dir>/bin）
   --release <url|file>  同时安装 bundle 发布件
@@ -107,7 +112,12 @@ echo "==> 已安装：$PREFIX/bin/dshsactl" >&2
 
 case ":$PATH:" in
   *":$PREFIX/bin:"*) ;;
-  *) echo "[!] $PREFIX/bin 不在 PATH，先把它加进 PATH" >&2 ;;
+  *)
+    echo "[!] $PREFIX/bin 不在 PATH，先把它加进 PATH" >&2
+    if [ -n "${WSL_DISTRO_NAME:-}" ]; then
+      echo "    WSL 里新开一个终端即可（~/.profile 会把 ~/.local/bin 加进 PATH）" >&2
+    fi
+    ;;
 esac
 
 if [ -n "$RELEASE" ]; then

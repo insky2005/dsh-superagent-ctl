@@ -60,6 +60,8 @@ jobs:
           cp "$tgz" dist/dsh-superagent-latest.tgz
           cp "$tgz" "dist/$(basename "$tgz")"
           cp install.sh dist/install.sh
+          cp install.ps1 dist/install.ps1
+          cp scripts/wsl-bootstrap.sh dist/wsl-bootstrap.sh
           cp tools/cnb-api dist/cnb-api
           chmod 755 dist/cnb-api
           ls -lh dist
@@ -73,6 +75,8 @@ jobs:
             dist/dshsactl
             dist/dsh-superagent-*.tgz
             dist/install.sh
+            dist/install.ps1
+            dist/wsl-bootstrap.sh
             dist/cnb-api
           generate_release_notes: true
           overwrite_files: true

@@ -33,5 +33,6 @@
 ## 运维手册（`ops/`）
 
 - [本地运行与隔离](ops/quickstart.md)：`sa` 命令、目录、端口、凭据
+- [Windows（WSL2）安装与运行](ops/windows.md)：install.ps1、Node/pnpm/tmux 准备、面板访问、开机自启、排障
 - [Docker 部署](ops/docker.md)：镜像预安装、ENV 配置、init 幂等判断、数据卷
 - 安装 / 升级 / 回滚：见根 [README](../README.md) 与 `sa help`

@@ -2,6 +2,8 @@
 
 隔离 `DSH_HOME`、独立端口，**不动** `~/.dsh`（oh-my-dsh 应用）和 3080/3081。
 
+> Windows 用户先看 [Windows（WSL2）安装与运行](windows.md)：运行时跑在 WSL2 里，本文其余部分通用。
+
 - 开发机：`make ...`，运行时根是仓库内 `.sa`
 - 其他人员：`./bin/dshsactl ...`，运行时根是 `~/.dshsa`
 
