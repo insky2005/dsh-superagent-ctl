@@ -1,0 +1,40 @@
+name: Validate site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'scripts/publish-site.sh'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'scripts/publish-site.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate static site
+        run: |
+          set -euo pipefail
+          test -f site/index.html
+          test -f site/404.html
+          test -f site/.nojekyll
+          test -f site/assets/css/styles.css
+          test -f site/assets/js/main.js
+          test -f site/assets/img/favicon.svg
+          test -f site/assets/img/og.png
+          test -f site/robots.txt
+          test -f site/sitemap.xml
+          test "$(tr -d '[:space:]' < site/CNAME)" = "dshsactl.mocampus.cn"
+          test -x scripts/publish-site.sh
+          echo "site validation passed"

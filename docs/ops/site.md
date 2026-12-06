@@ -1,7 +1,7 @@
 # 产品站（site/）与 GitHub Pages
 
 产品站是 `site/` 下的纯静态站点，发布到 **https://dshsactl.mocampus.cn/**。
-没有构建步骤、没有前端框架、没有外部 CDN 依赖：直接上传目录即可。
+没有构建步骤、没有前端框架、没有外部 CDN 依赖。
 
 ## 目录
 
@@ -19,10 +19,10 @@ site/
 └── sitemap.xml
 ```
 
-## 本地预览
+## 本地预览与验收
 
 ```sh
-python3 -m http.server 4173 --bind 127.0.0.1 --directory site
+make site-serve
 # 打开 http://127.0.0.1:4173/
 ```
 
@@ -33,19 +33,33 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory site
 - 浏览器控制台无报错、无失败请求
 - `CNAME`、`.nojekyll`、`robots.txt`、`sitemap.xml`、`og.png` 均可访问
 
-## 发布
+`.github/workflows/site.yml` 在 `site/**` 变化时做同样的静态校验，但**不负责部署**。
 
-`.github/workflows/pages.yml` 在 `main` 分支的 `site/**` 变化时：
+## 发布（gh-pages 分支）
 
-1. 校验 `site/` 的关键文件与 `CNAME` 内容；
-2. 用 `actions/upload-pages-artifact` 打包 `site/`；
-3. 用 `actions/deploy-pages` 发布。
+GitHub Pages 的发布源是 **`gh-pages` 分支的根目录**；
+`main` 上的 `site/` 是唯一源文件。
 
-首次发布前，仓库需要启用 Pages：
+```sh
+make site-publish
+```
 
-- **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**；
-- 自定义域名填 `dshsactl.mocampus.cn`（`site/CNAME` 也会带过去）；
-- 域名 DNS 添加 `CNAME` 记录：`dshsactl` → `insky2005.github.io`；
-- DNS 生效后在 Pages 页面勾选 **Enforce HTTPS**。
+`scripts/publish-site.sh` 会：
+
+1. 校验 `site/CNAME` 必须是 `dshsactl.mocampus.cn`；
+2. 把 `site/` 复制到临时目录，提交成一个新的 `gh-pages` 提交；
+3. 用当前仓库的 `origin`（SSH）force push 到 `gh-pages`，触发 Pages 构建。
+
+> 用普通推送（SSH/HTTPS）才会触发 Pages 构建。
+> GitHub Actions 内置 `GITHUB_TOKEN` 推到 `gh-pages` 的提交不会触发 Pages 构建，
+> 所以这里不在 CI 里做部署。
+
+仓库设置（首次或换源时需要）：
+
+- **Settings → Pages → Build and deployment → Source**：
+  **Deploy from a branch**，分支 `gh-pages`，目录 `/`；
+- 自定义域名 `dshsactl.mocampus.cn`；
+- DNS 添加记录：`CNAME` `dshsactl` → `insky2005.github.io`；
+- DNS 生效后，在 Pages 页面勾选 **Enforce HTTPS**。
 
 > 站点使用相对路径（`./assets/...`），自定义域名根路径和项目子路径都能正常加载。

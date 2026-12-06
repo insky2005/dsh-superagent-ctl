@@ -25,6 +25,7 @@ help:
 	  '  make tools-install | tools-check | tools-fix-bundle | cnb-config' \
 	  '  make upgrade ARGS="--release <tgz>"   # 升级 .sa 实例' \
 	  '  make cli | install-cli               # 生成/安装独立运行时 dshsactl' \
+	  '  make site-serve | site-publish        # 本地预览 / 发布 site/ 产品站' \
 	  '  make docker-build | docker-run | docker-stop | docker-logs | docker-token' \
 	  '' \
 	  '使用者请用 ./bin/dshsactl ...（运行时根 ~/.dshsa）'
@@ -109,6 +110,13 @@ tools-fix-bundle:
 cnb-config:
 	@$(call dev,cmd_cnb_config)
 
+site-serve:
+	@printf '%s\n' '产品站：http://127.0.0.1:4173/'
+	@python3 -m http.server 4173 --bind 127.0.0.1 --directory site
+
+site-publish:
+	@./scripts/publish-site.sh
+
 cli:
 	@./scripts/build-cli.sh dist/dshsactl
 
@@ -140,4 +148,4 @@ docker-token:
 	@echo "面板地址（远程访问把 127.0.0.1 换成服务器地址）："
 	@$(DOCKER) logs dsh-superagent 2>&1 | grep -o 'http://127.0.0.1:[0-9]*/?token=[^ ]*' | tail -1 || true
 
-.PHONY: help doctor init install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup tools-install tools-check tools-fix-bundle cnb-config cli install-cli docker-build docker-run docker-stop docker-logs docker-token
+.PHONY: help doctor init install start stop restart status logs open env creds versions upgrade rollback tmux uninstall release link build test lint sync setup tools-install tools-check tools-fix-bundle cnb-config site-serve site-publish cli install-cli docker-build docker-run docker-stop docker-logs docker-token
