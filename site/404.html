@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 — 页面不存在 · DSH SuperAgent</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#070a12">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <style>
+    .nf { min-height: 100svh; display: grid; place-items: center; padding: 40px 24px; text-align: center; }
+    .nf-card { max-width: 560px; }
+    .nf-code { font-family: var(--mono); font-size: 13px; letter-spacing: .2em; color: var(--blue-bright); }
+    .nf h1 { font-size: clamp(34px, 6vw, 52px); letter-spacing: -.04em; margin: 18px 0 14px; }
+    .nf p { color: var(--muted); font-size: 16px; line-height: 1.8; }
+    .nf-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+    .nf-brand { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 40px; font-size: 14px; color: var(--ink-soft); }
+    .nf-brand svg { width: 28px; height: 28px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <main class="nf">
+    <div class="nf-card">
+      <a class="nf-brand" href="/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="url(#g)"/><path d="M16 6.5l2.35 7.15L25.5 16l-7.15 2.35L16 25.5l-2.35-7.15L6.5 16l7.15-2.35z" fill="#fff"/><defs><linearGradient id="g" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#5B7BFF"/><stop offset="1" stop-color="#28D3C4"/></linearGradient></defs></svg>
+        DSH <b>SuperAgent</b>
+      </a>
+      <p class="nf-code">404 / NOT FOUND</p>
+      <h1>这条路径上没有东西。</h1>
+      <p>页面可能被移动或删除。回到首页，或者直接去仓库看看最新的文档与发布。</p>
+      <div class="nf-actions">
+        <a class="btn btn-primary" href="/">回到首页</a>
+        <a class="btn btn-ghost" href="https://github.com/insky2005/dsh-superagent-ctl" target="_blank" rel="noopener noreferrer">前往 GitHub</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

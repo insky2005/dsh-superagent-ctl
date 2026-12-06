@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DSH SuperAgent — 会自己接活的编码 Agent</title>
+  <meta name="description" content="面向单个仓库的主动式编码 Agent。监听 GitHub、钉钉、CNB、飞书，按你写下的准入规则接单，在独立会话里完成工作，把结果送回原对话。一条命令完成部署。">
+  <meta name="keywords" content="DSH SuperAgent, dshsactl, 编码 Agent, DeepSeek Harness, GitHub, 钉钉, CNB, 飞书, 自托管">
+  <meta name="author" content="dsh-superagent contributors">
+  <meta name="theme-color" content="#070a12">
+  <link rel="canonical" href="https://dshsactl.mocampus.cn/">
+  <link rel="icon" href="./assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/img/favicon.svg">
+  <link rel="stylesheet" href="./assets/css/styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DSH SuperAgent">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="DSH SuperAgent — 会自己接活的编码 Agent">
+  <meta property="og:description" content="监听 GitHub、钉钉、CNB、飞书，按准入规则接单，在独立会话里执行，把结果送回原对话。">
+  <meta property="og:url" content="https://dshsactl.mocampus.cn/">
+  <meta property="og:image" content="https://dshsactl.mocampus.cn/assets/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="DSH SuperAgent 产品主页">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DSH SuperAgent — 会自己接活的编码 Agent">
+  <meta name="twitter:description" content="监听 GitHub、钉钉、CNB、飞书，按准入规则接单，在独立会话里执行，把结果送回原对话。">
+  <meta name="twitter:image" content="https://dshsactl.mocampus.cn/assets/img/og.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "DSH SuperAgent",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS, Linux, Windows (WSL2), Docker",
+    "url": "https://dshsactl.mocampus.cn/",
+    "downloadUrl": "https://github.com/insky2005/dsh-superagent-ctl/releases/latest",
+    "license": "https://opensource.org/licenses/MIT",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+    "description": "面向单个仓库的主动式编码 Agent，作为 DSH（DeepSeek Harness）bundle 运行。"
+  }
+  </script>
+  <script>
+    document.documentElement.classList.add('has-js');
+    window.addEventListener('load', function () {
+      if (!window.__dsaReady) document.documentElement.classList.remove('has-js');
+    });
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 2.87-.39c.97 0 1.95.13 2.87.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="14 6 20 12 14 18"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></symbol>
+  </svg>
+
+  <header class="site-header" id="top">
+    <div class="nav-shell">
+      <a class="brand" href="#top" aria-label="DSH SuperAgent 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#brand-grad)"/><path d="M16 6.5l2.35 7.15L25.5 16l-7.15 2.35L16 25.5l-2.35-7.15L6.5 16l7.15-2.35z" fill="#fff"/><defs><linearGradient id="brand-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#5B7BFF"/><stop offset="1" stop-color="#28D3C4"/></linearGradient></defs></svg>
+        </span>
+        <span class="brand-name">DSH <b>SuperAgent</b></span>
+      </a>
+
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="#product">产品</a>
+        <a href="#how">工作方式</a>
+        <a href="#panel">面板</a>
+        <a href="#capabilities">能力</a>
+        <a href="#deploy">部署</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="nav-gh" href="https://github.com/insky2005/dsh-superagent-ctl" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="btn btn-primary btn-sm" href="#deploy">开始部署</a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="展开导航菜单">
+          <svg class="icon icon-menu" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-bg" aria-hidden="true">
+        <div class="hero-grid"></div>
+        <div class="glow glow-a"></div>
+        <div class="glow glow-b"></div>
+        <div class="glow glow-c"></div>
+      </div>
+
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow reveal">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="eyebrow-full">研究原型 · 运行在 DeepSeek Harness 上的 bundle</span>
+            <span class="eyebrow-short">研究原型 · DSH Bundle</span>
+          </p>
+          <h1 id="hero-title" class="reveal">
+            让 Agent 自己接活，<br>
+            <span class="grad-text">你只做决定。</span>
+          </h1>
+          <p class="hero-sub reveal">面向单个仓库的主动式编码 Agent。它监听 GitHub、钉钉、CNB 与飞书，按你写下的准入规则接单，在独立会话里完成工作，再把结果送回发起请求的那条对话。</p>
+
+          <div class="hero-cta reveal">
+            <a class="btn btn-primary" href="#deploy">
+              开始部署
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="#how">
+              <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>
+              看看它怎么工作
+            </a>
+          </div>
+
+          <div class="hero-install reveal">
+            <div class="install-line">
+              <svg class="icon install-icon" aria-hidden="true"><use href="#i-terminal"/></svg>
+              <code>curl -fsSL https://github.com/insky2005/<wbr>dsh-superagent-ctl/<wbr>releases/<wbr>latest/<wbr>download/install.sh | bash</code>
+              <button class="copy-btn" type="button" data-copy="curl -fsSL https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash" aria-label="复制安装命令">
+                <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
+                <svg class="icon icon-done" aria-hidden="true"><use href="#i-check"/></svg>
+                <span class="copy-label">复制</span>
+              </button>
+            </div>
+            <p class="hero-meta">
+              <span>macOS</span><span class="dot-sep" aria-hidden="true">·</span>
+              <span>Linux</span><span class="dot-sep" aria-hidden="true">·</span>
+              <span>Windows WSL2</span><span class="dot-sep" aria-hidden="true">·</span>
+              <span>Docker</span>
+              <span class="meta-badge">MIT</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="hero-visual reveal" aria-label="dshsactl 命令行运行示意">
+          <div class="terminal" role="img" aria-label="终端：dshsactl init 与 start 的输出">
+            <div class="terminal-bar">
+              <span class="t-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="t-title">dshsactl — superagent</span>
+              <span class="t-live"><i aria-hidden="true"></i> listening</span>
+            </div>
+            <div class="terminal-body">
+              <p class="t-line"><span class="t-prompt">$</span> <span class="t-cmd">dshsactl init</span></p>
+              <p class="t-line t-out"><span class="t-ok">✔</span> 运行时已就绪 <span class="t-dim">· dsh 0.2.1-rc.3</span></p>
+              <p class="t-line t-out"><span class="t-ok">✔</span> 已启用来源 <span class="t-dim">· github</span></p>
+              <p class="t-line t-out"><span class="t-ok">✔</span> 面板 <span class="t-dim">· http://127.0.0.1:3082</span></p>
+              <p class="t-line t-gap"><span class="t-prompt">$</span> <span class="t-cmd">dshsactl start</span></p>
+              <p class="t-line t-out"><span class="t-run">●</span> superagent 已启动 <span class="t-dim">(tmux: dsh-superagent)</span></p>
+              <p class="t-line t-out t-dim">等待第一条请求<span class="t-caret" aria-hidden="true"></span></p>
+              <div class="t-sep" aria-hidden="true"></div>
+              <p class="t-line t-note"><span class="t-ok">→</span> 收到来自钉钉的请求：<span class="t-accent">修复登录回调超时</span></p>
+              <p class="t-line t-note"><span class="t-ok">→</span> 已创建工单 <span class="t-dim">#128</span>，在独立会话中执行</p>
+            </div>
+          </div>
+
+          <div class="float-card float-ticket" aria-hidden="true">
+            <div class="float-head">
+              <span class="tag tag-ding">钉钉</span>
+              <span class="float-time">刚刚</span>
+            </div>
+            <p class="float-title">修复登录回调超时</p>
+            <div class="float-progress"><span></span></div>
+            <p class="float-foot"><span class="status-dot working"></span> 正在独立会话中执行</p>
+          </div>
+
+          <div class="float-card float-pr" aria-hidden="true">
+            <div class="pr-icon"><svg class="icon"><use href="#i-branch"/></svg></div>
+            <div>
+              <p class="float-title sm">PR #128 已就绪</p>
+              <p class="float-foot"><span class="status-dot done"></span> 等待你的评审</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="container source-strip reveal">
+        <p class="source-label">现在可以从这些地方派活</p>
+        <ul class="source-list">
+          <li><span class="src-mark src-github"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></span>GitHub</li>
+          <li><span class="src-mark src-ding">钉</span>钉钉</li>
+          <li><span class="src-mark src-cnb">C</span>CNB</li>
+          <li><span class="src-mark src-feishu">飞</span>飞书</li>
+          <li class="source-plus"><span class="src-mark src-more">+</span>可扩展 Source</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section product" id="product" aria-labelledby="product-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">01 — 设计原则</p>
+          <h2 id="product-title">注意力是最贵的资源。</h2>
+          <p class="section-lead">一个能为整个团队行动的 Agent，也能浪费整个团队的注意力。所以它只在被请求、或被规则允许时行动；只在有人必须行动、或能用到结果时开口。</p>
+        </div>
+
+        <div class="principle-grid">
+          <article class="principle reveal" style="--d: 0ms">
+            <span class="principle-num">01</span>
+            <div class="principle-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></div>
+            <h3>有请求才行动</h3>
+            <p>请求必须直接发给 Agent，且来自团队允许的人。没人要求的工作，需要一条团队写下的规则，并且先只记录它会怎么做。</p>
+          </article>
+          <article class="principle reveal" style="--d: 80ms">
+            <span class="principle-num">02</span>
+            <div class="principle-icon"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg></div>
+            <h3>有结果才回复</h3>
+            <p>确认一次、说明要做什么，然后保持安静。有了结果、需要决策或无法完成时，才回到原来的对话里说一句。</p>
+          </article>
+          <article class="principle reveal" style="--d: 160ms">
+            <span class="principle-num">03</span>
+            <div class="principle-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></div>
+            <h3>有决策才打断</h3>
+            <p>能走到可评审结果的本地改动，就做到结果；需要设计决策的改动，带着一个具体问题停下来。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section how" id="how" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head centered reveal">
+          <p class="eyebrow">02 — 工作方式</p>
+          <h2 id="how-title">从一条消息，到一次交付。</h2>
+          <p class="section-lead">四个环节，没有额外的概念，也没有需要人盯着的队列。</p>
+        </div>
+
+        <ol class="flow">
+          <li class="flow-step reveal" style="--d: 0ms">
+            <div class="flow-node"><span>1</span></div>
+            <div class="flow-card">
+              <p class="flow-kicker">Source</p>
+              <h3>来源收信</h3>
+              <p>群里 @ 机器人、新 Issue、PR 评论，实时进入同一个入口；来源可以按需扩展。</p>
+            </div>
+          </li>
+          <li class="flow-step reveal" style="--d: 100ms">
+            <div class="flow-node"><span>2</span></div>
+            <div class="flow-card">
+              <p class="flow-kicker">Policy</p>
+              <h3>准入判断</h3>
+              <p>谁可以派活、哪些消息能成为候选，由你写下的 Policy 决定。默认只记录，不接单。</p>
+            </div>
+          </li>
+          <li class="flow-step reveal" style="--d: 200ms">
+            <div class="flow-node"><span>3</span></div>
+            <div class="flow-card">
+              <p class="flow-kicker">Ticket → Session</p>
+              <h3>独立执行</h3>
+              <p>每张工单一条 DSH Session、一个独立工作目录。读代码、改代码、跑测试，都有自己的边界。</p>
+            </div>
+          </li>
+          <li class="flow-step reveal" style="--d: 300ms">
+            <div class="flow-node"><span>4</span></div>
+            <div class="flow-card">
+              <p class="flow-kicker">Channel</p>
+              <h3>原处交付</h3>
+              <p>回到发起请求的地方：一个 PR、一条结论，或者一个必须由人回答的问题。</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="flow-note reveal">
+          <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+          <p>健康状态不占空间，面板只把等待你处理的事情放在最前面。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section panel-section" id="panel" aria-labelledby="panel-title">
+      <div class="container panel-grid">
+        <div class="panel-copy reveal">
+          <p class="eyebrow">03 — 面板</p>
+          <h2 id="panel-title">一屏看完，<br>谁在等谁。</h2>
+          <p class="section-lead">面板不是仪表盘。它先列出需要人处理的事情，其次是正在执行的工作，最后才是已经结束的结果。健康的部件不出现。</p>
+          <ul class="check-list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>工单状态、来源与执行进度</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Policy、来源与准入一目了然</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>钉钉扫码建应用、绑定用户与群</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>一条命令打开，自动带 token</li>
+          </ul>
+          <a class="text-link" href="https://github.com/insky2005/dsh-superagent-prototype/blob/main/docs/005-panel.md" target="_blank" rel="noopener noreferrer">
+            阅读面板设计
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+          </a>
+        </div>
+
+        <div class="panel-visual reveal" role="img" aria-label="SuperAgent 面板界面示意：工单按等待人处理、执行中、已完成排列">
+          <div class="app-window">
+            <div class="app-titlebar">
+              <span class="t-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="app-url">127.0.0.1:3082</span>
+              <span class="app-badge">本地</span>
+            </div>
+            <div class="app-body">
+              <aside class="app-side">
+                <div class="app-brand">
+                  <span class="mini-mark" aria-hidden="true">✦</span>
+                  <span>SuperAgent</span>
+                </div>
+                <nav class="app-nav" aria-label="面板示意导航">
+                  <span class="app-nav-item">概览</span>
+                  <span class="app-nav-item active">工单 <b>3</b></span>
+                  <span class="app-nav-item">策略</span>
+                  <span class="app-nav-item">来源</span>
+                  <span class="app-nav-item">设置</span>
+                </nav>
+                <div class="app-health">
+                  <p class="app-health-title">来源健康</p>
+                  <p><span class="status-dot done"></span> GitHub</p>
+                  <p><span class="status-dot done"></span> 钉钉</p>
+                  <p><span class="status-dot working"></span> CNB</p>
+                </div>
+              </aside>
+              <div class="app-main">
+                <div class="app-head">
+                  <div>
+                    <p class="app-kicker">工单</p>
+                    <p class="app-title">需要你处理 <span>3</span></p>
+                  </div>
+                  <span class="app-filter">全部来源</span>
+                </div>
+                <div class="ticket-list">
+                  <div class="ticket">
+                    <span class="ticket-src src-github"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></span>
+                    <div class="ticket-body">
+                      <p class="ticket-title">修复登录回调超时</p>
+                      <p class="ticket-meta">GitHub · PR #128 · 2 分钟前</p>
+                    </div>
+                    <span class="pill pill-amber">等待评审</span>
+                  </div>
+                  <div class="ticket">
+                    <span class="ticket-src src-ding">钉</span>
+                    <div class="ticket-body">
+                      <p class="ticket-title">把发布说明整理成中文</p>
+                      <p class="ticket-meta">钉钉 · 群 AI 研发 · 8 分钟前</p>
+                    </div>
+                    <span class="pill pill-violet">需要确认</span>
+                  </div>
+                  <div class="ticket">
+                    <span class="ticket-src src-cnb">C</span>
+                    <div class="ticket-body">
+                      <p class="ticket-title">补齐 CNB 令牌过期提示</p>
+                      <p class="ticket-meta">CNB · Issue #42 · 正在执行</p>
+                      <div class="mini-progress"><span></span></div>
+                    </div>
+                    <span class="pill pill-blue">执行中</span>
+                  </div>
+                  <div class="ticket ticket-done">
+                    <span class="ticket-src src-feishu">飞</span>
+                    <div class="ticket-body">
+                      <p class="ticket-title">Docker 镜像瘦身</p>
+                      <p class="ticket-meta">飞书 · 已交付 · 12 分钟前</p>
+                    </div>
+                    <span class="pill pill-green">已完成</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="panel-glow" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section capabilities" id="capabilities" aria-labelledby="cap-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">04 — 能力</p>
+          <h2 id="cap-title">一套运行时，覆盖接单到交付。</h2>
+          <p class="section-lead">少概念，少设置。需要团队用文字描述的行为，写进 prompt，而不是变成又一个开关。</p>
+        </div>
+
+        <div class="bento">
+          <article class="bento-card bento-wide reveal">
+            <div class="bento-top">
+              <div class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></div>
+              <span class="bento-tag">Sources</span>
+            </div>
+            <h3>一个入口，四个来源</h3>
+            <p>GitHub 的 Issue 与 PR 评论、钉钉的群聊与私聊、CNB 的仓库事件、飞书的消息，都汇入同一套工单模型。</p>
+            <div class="channel-row" aria-hidden="true">
+              <span class="channel src-github"><svg class="icon"><use href="#i-github"/></svg> GitHub</span>
+              <span class="channel src-ding">钉 钉钉</span>
+              <span class="channel src-cnb">C CNB</span>
+              <span class="channel src-feishu">飞 飞书</span>
+            </div>
+          </article>
+
+          <article class="bento-card reveal" style="--d: 80ms">
+            <div class="bento-top">
+              <div class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></div>
+              <span class="bento-tag">Policy</span>
+            </div>
+            <h3>准入先行，默认克制</h3>
+            <p>名单、群与消息类型逐层判断。默认只记录它会怎么做，确认行为符合预期后再放开。</p>
+            <div class="rule-mock" aria-hidden="true">
+              <p><span>允许名单</span><b class="ok">3 人</b></p>
+              <p><span>未列出的人</span><b>仅记录</b></p>
+              <p><span>自动接单</span><b class="ok">已开启</b></p>
+            </div>
+          </article>
+
+          <article class="bento-card reveal">
+            <div class="bento-top">
+              <div class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></div>
+              <span class="bento-tag">Execution</span>
+            </div>
+            <h3>每张工单，独立会话</h3>
+            <p>自己的 DSH Session、自己的工作目录。并行任务互不踩踏，失败也不会污染下一条。</p>
+            <p class="path-chip"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>state/superagent/&lt;ticket&gt;</p>
+          </article>
+
+          <article class="bento-card reveal" style="--d: 80ms">
+            <div class="bento-top">
+              <div class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg></div>
+              <span class="bento-tag">Runtime</span>
+            </div>
+            <h3>单文件 CLI，隔离运行</h3>
+            <p>独立 DSH_HOME、专属 tmux socket、3082 起的端口。不碰你已有的 DSH 实例与数据。</p>
+            <div class="triple-stat" aria-hidden="true">
+              <div><b>1</b><span>个 CLI</span></div>
+              <div><b>3082</b><span>起端口</span></div>
+              <div><b>0</b><span>共享状态</span></div>
+            </div>
+          </article>
+
+          <article class="bento-card reveal" style="--d: 160ms">
+            <div class="bento-top">
+              <div class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></div>
+              <span class="bento-tag">Lifecycle</span>
+            </div>
+            <h3>升级与回滚，各一条命令</h3>
+            <p>版本化安装保留旧版本；升级只替换 bundle，数据库与状态原地不动。</p>
+            <div class="cmd-stack" aria-hidden="true">
+              <code>dshsactl upgrade</code>
+              <code>dshsactl rollback</code>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section deploy" id="deploy" aria-labelledby="deploy-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">05 — 部署</p>
+          <h2 id="deploy-title">一条命令，跑在你自己的机器上。</h2>
+          <p class="section-lead">默认从 GitHub Releases 下载预构建 CLI，不需要源码，也不写全局 npm。选一个入口开始。</p>
+        </div>
+
+        <div class="deploy-grid">
+          <div class="deploy-main reveal">
+            <div class="tabs" role="tablist" aria-label="选择部署方式">
+              <button class="tab is-active" role="tab" id="tab-unix" aria-selected="true" aria-controls="pane-unix" tabindex="0">macOS / Linux</button>
+              <button class="tab" role="tab" id="tab-windows" aria-selected="false" aria-controls="pane-windows" tabindex="-1">Windows WSL2</button>
+              <button class="tab" role="tab" id="tab-docker" aria-selected="false" aria-controls="pane-docker" tabindex="-1">Docker</button>
+            </div>
+
+            <div class="tab-pane is-active" role="tabpanel" id="pane-unix" aria-labelledby="tab-unix">
+              <div class="code-block">
+                <div class="code-head">
+                  <span><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg> shell</span>
+                  <button class="copy-btn code-copy" type="button" data-copy-target="#code-unix" aria-label="复制 macOS / Linux 安装命令">
+                    <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
+                    <svg class="icon icon-done" aria-hidden="true"><use href="#i-check"/></svg>
+                    <span class="copy-label">复制</span>
+                  </button>
+                </div>
+<pre id="code-unix"><code><span class="c-comment"># 1. 安装 CLI（下载预构建发布件）</span>
+curl -fsSL --http1.1 --retry 5 --retry-all-errors \
+  https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.sh | bash
+
+<span class="c-comment"># 2. 初始化：选择来源，拉取 bundle，建 profile</span>
+dshsactl init
+
+<span class="c-comment"># 3. 启动，并打开带 token 的面板</span>
+dshsactl start
+dshsactl open</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-pane" role="tabpanel" id="pane-windows" aria-labelledby="tab-windows" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg> powershell</span>
+                  <button class="copy-btn code-copy" type="button" data-copy-target="#code-windows" aria-label="复制 Windows 安装命令">
+                    <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
+                    <svg class="icon icon-done" aria-hidden="true"><use href="#i-check"/></svg>
+                    <span class="copy-label">复制</span>
+                  </button>
+                </div>
+<pre id="code-windows"><code><span class="c-comment"># 下载安装器：准备 WSL2 依赖并安装 CLI</span>
+$installer = Join-Path $env:TEMP 'install-dshsa.ps1'
+irm https://github.com/insky2005/dsh-superagent-ctl/releases/latest/download/install.ps1 -OutFile $installer
+powershell -NoProfile -ExecutionPolicy Bypass -File $installer
+
+<span class="c-comment"># 加 -Start：初始化、启动并打开面板</span>
+powershell -NoProfile -ExecutionPolicy Bypass -File $installer -Start</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-pane" role="tabpanel" id="pane-docker" aria-labelledby="tab-docker" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg> docker</span>
+                  <button class="copy-btn code-copy" type="button" data-copy-target="#code-docker" aria-label="复制 Docker 启动命令">
+                    <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
+                    <svg class="icon icon-done" aria-hidden="true"><use href="#i-check"/></svg>
+                    <span class="copy-label">复制</span>
+                  </button>
+                </div>
+<pre id="code-docker"><code><span class="c-comment"># 构建预安装镜像（系统依赖 + CLI + bundle）</span>
+docker build -t dsh-superagent:local .
+
+<span class="c-comment"># 启动；设置访问密码后无需再抄 token</span>
+docker run -d --name dsh-superagent --restart unless-stopped \
+  -p 3082:3082 -v dshsa-data:/data \
+  -e DEEPSEEK_API_KEY='换成你的 API Key' \
+  -e DSH_SUPERAGENT_ACCESS_PASSWORD='换成访问密码' \
+  dsh-superagent:local</code></pre>
+              </div>
+            </div>
+
+            <div class="deploy-note">
+              <svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg>
+              <p>装好后第一次启动会要求填模型凭据；之后 <code>dshsactl doctor</code> 会逐项检查 Node、pnpm、tmux 与端口。</p>
+            </div>
+          </div>
+
+          <aside class="deploy-side">
+            <article class="side-card reveal">
+              <h3><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg> 系统要求</h3>
+              <ul>
+                <li>Node.js 22.19+ 或 24+</li>
+                <li>pnpm（<code>corepack enable</code>）</li>
+                <li>tmux · python3 · curl · git</li>
+                <li>Windows 走 WSL2（Ubuntu 22.04+）</li>
+              </ul>
+            </article>
+            <article class="side-card reveal" style="--d: 80ms">
+              <h3><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> 三种访问方式</h3>
+              <ul>
+                <li><b>访问密码</b>：输一次，30 天免登录</li>
+                <li><b>自动登录</b>：仅可信内网</li>
+                <li><b>Token</b>：默认，<code>open</code> 自动带</li>
+              </ul>
+            </article>
+            <article class="side-card reveal" style="--d: 160ms">
+              <h3><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> 数据在哪里</h3>
+              <p>运行时根默认 <code>~/.dshsa</code>，数据库、凭据、版本与日志都在里面。删除它即可整体重建。</p>
+            </article>
+          </aside>
+        </div>
+
+        <div class="cli-strip reveal">
+          <p class="cli-strip-label">日常命令</p>
+          <div class="cli-chips">
+            <code>doctor</code><code>init</code><code>start</code><code>status</code><code>open</code><code>logs</code><code>upgrade</code><code>rollback</code><code>versions</code>
+          </div>
+          <a class="text-link" href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/ops/quickstart.md" target="_blank" rel="noopener noreferrer">
+            完整命令说明
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section safety" aria-labelledby="safety-title">
+      <div class="container safety-inner">
+        <div class="safety-quote reveal">
+          <p class="eyebrow">06 — 责任</p>
+          <blockquote id="safety-title">“它用你团队每天都能看到的账号评论、开 PR、给人发消息。每一句话都在消耗同事的注意力，而你要为此负责。”</blockquote>
+          <p class="quote-src">— dsh-superagent · 000 Philosophy</p>
+          <a class="text-link" href="https://github.com/insky2005/dsh-superagent-prototype/blob/main/docs/000-philosophy.md" target="_blank" rel="noopener noreferrer">
+            阅读完整原则
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+          </a>
+        </div>
+        <div class="safety-list">
+          <div class="safety-item reveal">
+            <span class="safety-num">01</span>
+            <div>
+              <h3>从小范围开始</h3>
+              <p>先给一份很短的允许名单，并让主动工作只记录。看清它“本来会做什么”之后，再放宽。</p>
+            </div>
+          </div>
+          <div class="safety-item reveal" style="--d: 80ms">
+            <span class="safety-num">02</span>
+            <div>
+              <h3>用更少的声音调优</h3>
+              <p>嫌吵时，把 prompt 改短、改严，或者暂停它；不要再用更多消息去解释噪声。</p>
+            </div>
+          </div>
+          <div class="safety-item reveal" style="--d: 160ms">
+            <span class="safety-num">03</span>
+            <div>
+              <h3>为它说的话负责</h3>
+              <p>读它在你的名义下发出的内容。说错了，就改 prompt，而不是让它继续解释。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <div class="container faq-grid">
+        <div class="section-head reveal">
+          <p class="eyebrow">07 — 常见问题</p>
+          <h2 id="faq-title">开始之前，<br>你可能想知道。</h2>
+          <p class="section-lead">还有问题？在 GitHub 上开一个 Issue，或在仓库里读设计文档。</p>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/insky2005/dsh-superagent-ctl/issues" target="_blank" rel="noopener noreferrer">
+            打开 Issue
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+          </a>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item reveal">
+            <summary>
+              <span>它和普通编码 Agent 有什么区别？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>普通编码 Agent 等你坐在编辑器前发指令。SuperAgent 挂在消息来源上，按团队写下的准入规则接单，自己开一条会话去做，再把结果送回原来的对话。它更像一个能被派活的同事，而不是一个输入框。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>支持哪些消息来源？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>内置 GitHub、钉钉、CNB 与飞书。GitHub 覆盖 Issue、PR 评论与合并请求；钉钉覆盖群聊 @、私聊，以及可选的未 @ 观察；CNB 覆盖 Issue、PR 与评论；飞书走独立的消息通道。来源是扩展点，可以按同一契约继续加。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>它会自动改代码、自动发 PR 吗？怎么限制？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>能不能接单由 Policy 决定；默认“未列出的人”只记录、不接单，主动工作也先只记录。接单后它会在独立工作目录里执行，能推送分支、开 PR，但不会绕过你写下的规则。想更保守，就缩短允许名单、关闭自动接单。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>数据存在哪里？会外传吗？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>运行时根默认 <code>~/.dshsa</code>，数据库、凭据、版本、日志都在本机。它调用你配置的模型服务，除此之外不把状态发到别处。模型调用会带上完成任务所需的仓库内容，这一点与任何编码 Agent 相同。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>Windows 可以原生运行吗？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>不支持原生 cmd / PowerShell / Git Bash，因为运行时依赖 bash、tmux、python3 与符号链接。官方路径是 WSL2：<code>install.ps1</code> 会准备 Ubuntu 依赖、安装 CLI，并在 Windows 侧生成 <code>dshsactl.cmd</code> 垫片。也可以用 Docker。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>怎么升级？升级会丢数据吗？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p><code>dshsactl upgrade</code> 会安装新版本并保留旧版本，升级只替换 bundle，<code>dsh-home/</code> 里的数据库和状态不动。<code>dshsactl rollback</code> 随时回到上一个版本。数据库迁移不可逆，升级前建议备份 <code>stateDir</code>。</p>
+            </div>
+          </details>
+          <details class="faq-item reveal">
+            <summary>
+              <span>这是 DeepSeek 官方产品吗？</span>
+              <svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="faq-body">
+              <p>不是。它是团队日常开发中长出来的研究原型，用于参考与试验，不代表官方产品。代码可能有 bug，工程实践也不完全一致；请先审阅，再决定是否用于你的环境。许可证是 MIT。</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="final-cta">
+      <div class="container final-inner reveal">
+        <div class="final-glow" aria-hidden="true"></div>
+        <p class="eyebrow">Ready when you are</p>
+        <h2>把下一条请求，交给它。</h2>
+        <p>装好 CLI，选一个来源，写下第一条准入规则。剩下的时间，留给真正需要你的决定。</p>
+        <div class="final-actions">
+          <a class="btn btn-primary" href="#deploy">
+            开始部署
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/insky2005/dsh-superagent-ctl" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+            前往 GitHub
+          </a>
+        </div>
+        <p class="final-hint"><code>dshsactl init</code> · 约 5 分钟</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="DSH SuperAgent 首页">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#brand-grad-f)"/><path d="M16 6.5l2.35 7.15L25.5 16l-7.15 2.35L16 25.5l-2.35-7.15L6.5 16l7.15-2.35z" fill="#fff"/><defs><linearGradient id="brand-grad-f" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#5B7BFF"/><stop offset="1" stop-color="#28D3C4"/></linearGradient></defs></svg>
+          </span>
+          <span class="brand-name">DSH <b>SuperAgent</b></span>
+        </a>
+        <p>面向单个仓库的主动式编码 Agent。<br>少打扰，多交付。</p>
+        <p class="footer-domain">dshsactl.mocampus.cn</p>
+      </div>
+
+      <div class="footer-col">
+        <h3>产品</h3>
+        <a href="#product">设计原则</a>
+        <a href="#how">工作方式</a>
+        <a href="#capabilities">能力</a>
+        <a href="#deploy">部署</a>
+      </div>
+      <div class="footer-col">
+        <h3>文档</h3>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/README.md" target="_blank" rel="noopener noreferrer">README</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/ops/quickstart.md" target="_blank" rel="noopener noreferrer">本地运行</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/ops/docker.md" target="_blank" rel="noopener noreferrer">Docker 部署</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/ops/windows.md" target="_blank" rel="noopener noreferrer">Windows / WSL2</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/blob/main/docs/guides/dingtalk-quickstart.md" target="_blank" rel="noopener noreferrer">钉钉接入</a>
+      </div>
+      <div class="footer-col">
+        <h3>项目</h3>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/releases/latest" target="_blank" rel="noopener noreferrer">最新发布</a>
+        <a href="https://github.com/insky2005/dsh-superagent-ctl/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
+        <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener noreferrer">MIT License</a>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>© <span id="year">2025</span> dsh-superagent contributors · 研究原型，非 DeepSeek 官方产品</p>
+      <p class="footer-build">Static site · GitHub Pages</p>
+    </div>
+  </footer>
+
+  <script src="./assets/js/main.js" defer></script>
+</body>
+</html>
